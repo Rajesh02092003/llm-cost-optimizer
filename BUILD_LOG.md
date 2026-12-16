@@ -1,23 +1,30 @@
-## Day 1 — December 15, 2026
+## Day 1 — 2026-12-15
 
-**Time Spent:** 3 hours
+**Hours worked:** 3
 
-### Work Completed
+**Shipped today:**
 
 - Set up the Next.js project with TypeScript, Tailwind CSS, ESLint, and App Router.
-- Explored the project structure and understood the main application files.
-- Practiced JavaScript, JSX, React components, useState, conditional rendering, and forms.
-- Created the LLM Cost Optimizer homepage.
-- Added the AI Provider dropdown with six providers.
+- Created the initial LLM Cost Optimizer homepage.
+- Added the AI Provider dropdown with six provider options.
 - Added Monthly Requests, Average Input Tokens, and Average Output Tokens fields.
-- Connected form inputs using React state.
-- Implemented provider-dependent Model dropdown logic.
-- Installed and configured Prettier with Format on Save.
-- Tested the initial UI in the browser.
-- Initialized Git and created the initial project commit.
+- Implemented React state connections for the form inputs.
+- Added provider-dependent Model dropdown logic.
+- Initialized Git, created the initial commit, and pushed the project to a public GitHub repository.
 
-### Learning Outcomes
+**Learned:**
 
-- Understood React state management and controlled inputs.
-- Learned conditional rendering using the && operator.
-- Practiced dynamic form behavior based on selected provider.
+- JavaScript variables and JSX.
+- React components and useState.
+- Conditional rendering using the && operator.
+- Controlled inputs, event handling, and form basics.
+- Basic Git workflow: staging, committing, remote setup, and pushing.
+
+**Stuck on:**
+
+- Faced and resolved initial UI and development issues while setting up the form and model selection.
+
+**Tomorrow:**
+
+- Continue developing the workload form based on the assignment requirements.
+- Add support for multiple workload entries and remaining required input fields.

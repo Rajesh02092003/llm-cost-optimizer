@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import PlainEnglishIntake from "@/components/PlainEnglishIntake";
 
 type Workload = {
   id: number;
@@ -15,6 +16,115 @@ type Workload = {
   batchProcessingShare: string;
 };
 
+type ModelOption = {
+  id: string;
+  name: string;
+  tier: string;
+  availability?: string;
+};
+
+const MODEL_CATALOG: Record<string, ModelOption[]> = {
+  openai: [
+    {
+      id: "gpt-6.3-astra",
+      name: "GPT-6.3 Astra",
+      tier: "Flagship",
+    },
+    {
+      id: "gpt-6.2-sol",
+      name: "GPT-6.2 Sol",
+      tier: "Mid-tier",
+    },
+    {
+      id: "gpt-6-luna",
+      name: "GPT-6 Luna",
+      tier: "Smallest",
+    },
+  ],
+  anthropic: [
+    {
+      id: "claude-fable-5-2",
+      name: "Claude Fable 5.2",
+      tier: "Flagship",
+    },
+    {
+      id: "claude-sonnet-5-5",
+      name: "Claude Sonnet 5.5",
+      tier: "Mid-tier",
+    },
+    {
+      id: "claude-haiku-5-5",
+      name: "Claude Haiku 5.5",
+      tier: "Smallest",
+    },
+  ],
+  "google-gemini": [
+    {
+      id: "gemini-3.1-pro-preview",
+      name: "Gemini 3.1 Pro",
+      tier: "Flagship",
+      availability: "Preview",
+    },
+    {
+      id: "gemini-3.5-flash",
+      name: "Gemini 3.5 Flash",
+      tier: "Mid-tier",
+    },
+    {
+      id: "gemini-3.1-flash-lite",
+      name: "Gemini 3.1 Flash-Lite",
+      tier: "Smallest",
+    },
+  ],
+  mistral: [
+    {
+      id: "mistral-large-4",
+      name: "Mistral Large 4",
+      tier: "Flagship",
+    },
+    {
+      id: "mistral-small-2603",
+      name: "Mistral Small 4",
+      tier: "Mid-tier",
+    },
+    {
+      id: "ministral-3b-2512",
+      name: "Ministral 3B",
+      tier: "Smallest",
+    },
+  ],
+  deepseek: [
+    {
+      id: "deepseek-v4-pro",
+      name: "DeepSeek V4 Pro",
+      tier: "Flagship",
+    },
+    {
+      id: "deepseek-flash",
+      name: "DeepSeek V4.1 Flash",
+      tier: "Smallest",
+    },
+  ],
+  groq: [
+    {
+      id: "openai/gpt-oss-120b",
+      name: "GPT-OSS 120B",
+      tier: "Flagship",
+    },
+    {
+      id: "qwen/qwen3.8-27b",
+      name: "Qwen 3.8 27B",
+      tier: "Mid-tier",
+      availability: "Preview",
+    },
+    {
+      id: "openai/gpt-oss-20b",
+      name: "GPT-OSS 20B",
+      tier: "Smallest",
+    },
+  ],
+};
+
 const createEmptyWorkload = (id: number): Workload => ({
   id,
   provider: "",
@@ -27,6 +137,23 @@ const createEmptyWorkload = (id: number): Workload => ({
   repeatedPrefixShare: "",
   batchProcessingShare: "",
 });
+
+const isValidInteger = (value: string, min: number) => {
+  const number = Number(value);
+
+  return value.trim() !== "" && Number.isInteger(number) && number >= min;
+};
+
+const isValidPercentage = (value: string) => {
+  const number = Number(value);
+
+  return (
+    value.trim() !== "" &&
+    Number.isFinite(number) &&
+    number >= 0 &&
+    number <= 100
+  );
+};
 
 export default function Home() {
   const [workloads, setWorkloads] = useState<Workload[]>([
@@ -59,7 +186,11 @@ export default function Home() {
   // Save workloads whenever they change
   useEffect(() => {
     if (isLoaded) {
-      localStorage.setItem("llm-workloads", JSON.stringify(workloads));
+      try {
+        localStorage.setItem("llm-workloads", JSON.stringify(workloads));
+      } catch {
+        console.error("Unable to save workloads.");
+      }
     }
   }, [workloads, isLoaded]);
 
@@ -75,6 +206,7 @@ export default function Home() {
     if (workloads.length === 1) return;
 
     setWorkloads(workloads.filter((workload) => workload.id !== id));
+
     setErrors([]);
     setIsValid(false);
   };
@@ -108,38 +240,32 @@ export default function Home() {
 
       if (!workload.model) {
         newErrors.push(`Workload ${number}: Select an AI Model.`);
-      }
-
-      if (!workload.monthlyRequests.trim()) {
-        newErrors.push(`Workload ${number}: Enter Monthly Requests.`);
       } else if (
-        !Number.isFinite(Number(workload.monthlyRequests)) ||
-        Number(workload.monthlyRequests) < 1
+        workload.provider &&
+        !MODEL_CATALOG[workload.provider]?.some(
+          (model) => model.id === workload.model,
+        )
       ) {
         newErrors.push(
-          `Workload ${number}: Monthly Requests must be at least 1.`,
+          `Workload ${number}: Select a valid model for the chosen provider.`,
         );
       }
 
-      if (!workload.inputTokens.trim()) {
-        newErrors.push(`Workload ${number}: Enter Average Input Tokens.`);
-      } else if (
-        !Number.isFinite(Number(workload.inputTokens)) ||
-        Number(workload.inputTokens) < 0
-      ) {
+      if (!isValidInteger(workload.monthlyRequests, 1)) {
         newErrors.push(
-          `Workload ${number}: Average Input Tokens cannot be negative.`,
+          `Workload ${number}: Monthly Requests must be a whole number greater than or equal to 1.`,
         );
       }
 
-      if (!workload.outputTokens.trim()) {
-        newErrors.push(`Workload ${number}: Enter Average Output Tokens.`);
-      } else if (
-        !Number.isFinite(Number(workload.outputTokens)) ||
-        Number(workload.outputTokens) < 0
-      ) {
+      if (!isValidInteger(workload.inputTokens, 0)) {
         newErrors.push(
-          `Workload ${number}: Average Output Tokens cannot be negative.`,
+          `Workload ${number}: Average Input Tokens must be a non-negative whole number.`,
+        );
+      }
+
+      if (!isValidInteger(workload.outputTokens, 0)) {
+        newErrors.push(
+          `Workload ${number}: Average Output Tokens must be a non-negative whole number.`,
         );
       }
 
@@ -151,25 +277,13 @@ export default function Home() {
         newErrors.push(`Workload ${number}: Select a Quality Requirement.`);
       }
 
-      if (!workload.repeatedPrefixShare.trim()) {
-        newErrors.push(`Workload ${number}: Enter Repeated Prefix Share.`);
-      } else if (
-        !Number.isFinite(Number(workload.repeatedPrefixShare)) ||
-        Number(workload.repeatedPrefixShare) < 0 ||
-        Number(workload.repeatedPrefixShare) > 100
-      ) {
+      if (!isValidPercentage(workload.repeatedPrefixShare)) {
         newErrors.push(
           `Workload ${number}: Repeated Prefix Share must be between 0 and 100.`,
         );
       }
 
-      if (!workload.batchProcessingShare.trim()) {
-        newErrors.push(`Workload ${number}: Enter Batch Processing Share.`);
-      } else if (
-        !Number.isFinite(Number(workload.batchProcessingShare)) ||
-        Number(workload.batchProcessingShare) < 0 ||
-        Number(workload.batchProcessingShare) > 100
-      ) {
+      if (!isValidPercentage(workload.batchProcessingShare)) {
         newErrors.push(
           `Workload ${number}: Batch Processing Share must be between 0 and 100.`,
         );
@@ -178,6 +292,46 @@ export default function Home() {
 
     setErrors(newErrors);
     setIsValid(newErrors.length === 0);
+  };
+
+  const applyAIWorkloads = (extracted: Omit<Workload, "id">[]) => {
+    setWorkloads((current) => {
+      const isEmpty = (workload: Workload) =>
+        !workload.provider &&
+        !workload.model &&
+        !workload.monthlyRequests &&
+        !workload.inputTokens &&
+        !workload.outputTokens &&
+        !workload.taskType &&
+        !workload.qualityRequirement;
+
+      const firstEmptyIndex = current.findIndex(isEmpty);
+
+      let updatedWorkloads = [...current];
+      let remainingWorkloads = [...extracted];
+
+      if (firstEmptyIndex !== -1 && remainingWorkloads.length > 0) {
+        updatedWorkloads[firstEmptyIndex] = {
+          ...remainingWorkloads[0],
+          id: current[firstEmptyIndex].id,
+        };
+
+        remainingWorkloads.shift();
+      }
+
+      const startId =
+        Math.max(...updatedWorkloads.map((workload) => workload.id), 0) + 1;
+
+      const newWorkloads = remainingWorkloads.map((workload, index) => ({
+        ...workload,
+        id: startId + index,
+      }));
+
+      return [...updatedWorkloads, ...newWorkloads];
+    });
+
+    setErrors([]);
+    setIsValid(false);
   };
 
   return (
@@ -190,6 +344,10 @@ export default function Home() {
         <p className="mt-2 text-slate-600">
           Understand your AI spending and find ways to reduce it.
         </p>
+        <PlainEnglishIntake
+          modelCatalog={MODEL_CATALOG}
+          onApply={applyAIWorkloads}
+        />
 
         <section className="mt-8 rounded-xl border bg-white p-6 shadow-sm">
           <h2 className="text-xl font-semibold text-slate-900">
@@ -200,14 +358,14 @@ export default function Home() {
             Enter the details of your current AI model usage.
           </p>
 
-          {workloads.map((workload) => (
+          {workloads.map((workload, index) => (
             <div
               key={workload.id}
               className="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4"
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold text-slate-800">
-                  Workload {workload.id}
+                  Workload {index + 1}
                 </h3>
 
                 <button
@@ -257,67 +415,31 @@ export default function Home() {
                 >
                   <option value="">Select a model</option>
 
-                  {workload.provider === "openai" && (
-                    <>
-                      <option value="gpt-5">GPT-5</option>
-                      <option value="gpt-5-mini">GPT-5 Mini</option>
-                      <option value="gpt-5-nano">GPT-5 Nano</option>
-                    </>
-                  )}
-
-                  {workload.provider === "anthropic" && (
-                    <>
-                      <option value="claude-opus">Claude Opus</option>
-                      <option value="claude-sonnet">Claude Sonnet</option>
-                      <option value="claude-haiku">Claude Haiku</option>
-                    </>
-                  )}
-
-                  {workload.provider === "google-gemini" && (
-                    <>
-                      <option value="gemini-pro">Gemini Pro</option>
-                      <option value="gemini-flash">Gemini Flash</option>
-                      <option value="gemini-flash-lite">
-                        Gemini Flash Lite
-                      </option>
-                    </>
-                  )}
-
-                  {workload.provider === "mistral" && (
-                    <>
-                      <option value="mistral-large">Mistral Large</option>
-                      <option value="mistral-small">Mistral Small</option>
-                      <option value="ministral">Ministral</option>
-                    </>
-                  )}
-
-                  {workload.provider === "deepseek" && (
-                    <>
-                      <option value="deepseek-reasoner">
-                        DeepSeek Reasoner
-                      </option>
-                      <option value="deepseek-chat">DeepSeek Chat</option>
-                      <option value="deepseek-lite">DeepSeek Lite</option>
-                    </>
-                  )}
-
-                  {workload.provider === "groq" && (
-                    <>
-                      <option value="llama-70b">Llama 70B</option>
-                      <option value="llama-8b">Llama 8B</option>
-                      <option value="llama-small">Llama Small</option>
-                    </>
-                  )}
+                  {(MODEL_CATALOG[workload.provider] || []).map((model) => (
+                    <option key={model.id} value={model.id}>
+                      {model.name} ({model.tier}
+                      {model.availability ? ` · ${model.availability}` : ""})
+                    </option>
+                  ))}
                 </select>
+
+                {workload.provider === "deepseek" && (
+                  <p className="mt-2 text-sm text-amber-700">
+                    Only two current API models are included in the verified
+                    DeepSeek catalog.
+                  </p>
+                )}
               </div>
 
               <div className="mt-4">
                 <label className="mb-2 block text-sm font-medium text-slate-700">
                   Monthly Requests
                 </label>
+
                 <input
                   type="number"
                   min="1"
+                  step="1"
                   value={workload.monthlyRequests}
                   onChange={(event) =>
                     updateWorkload(
@@ -335,9 +457,11 @@ export default function Home() {
                 <label className="mb-2 block text-sm font-medium text-slate-700">
                   Average Input Tokens
                 </label>
+
                 <input
                   type="number"
                   min="0"
+                  step="1"
                   value={workload.inputTokens}
                   onChange={(event) =>
                     updateWorkload(
@@ -355,9 +479,11 @@ export default function Home() {
                 <label className="mb-2 block text-sm font-medium text-slate-700">
                   Average Output Tokens
                 </label>
+
                 <input
                   type="number"
                   min="0"
+                  step="1"
                   value={workload.outputTokens}
                   onChange={(event) =>
                     updateWorkload(
@@ -375,6 +501,7 @@ export default function Home() {
                 <label className="mb-2 block text-sm font-medium text-slate-700">
                   Task Type
                 </label>
+
                 <select
                   value={workload.taskType}
                   onChange={(event) =>
@@ -398,6 +525,7 @@ export default function Home() {
                 <label className="mb-2 block text-sm font-medium text-slate-700">
                   Quality Requirement
                 </label>
+
                 <select
                   value={workload.qualityRequirement}
                   onChange={(event) =>
@@ -422,10 +550,12 @@ export default function Home() {
                 <label className="mb-2 block text-sm font-medium text-slate-700">
                   Repeated Prefix Share (%)
                 </label>
+
                 <input
                   type="number"
                   min="0"
                   max="100"
+                  step="1"
                   value={workload.repeatedPrefixShare}
                   onChange={(event) =>
                     updateWorkload(
@@ -437,6 +567,7 @@ export default function Home() {
                   placeholder="e.g. 40"
                   className="w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900"
                 />
+
                 <p className="mt-2 text-sm text-slate-500">
                   Percentage of input tokens that repeat across requests.
                 </p>
@@ -446,10 +577,12 @@ export default function Home() {
                 <label className="mb-2 block text-sm font-medium text-slate-700">
                   Batch Processing Share (%)
                 </label>
+
                 <input
                   type="number"
                   min="0"
                   max="100"
+                  step="1"
                   value={workload.batchProcessingShare}
                   onChange={(event) =>
                     updateWorkload(
@@ -461,6 +594,7 @@ export default function Home() {
                   placeholder="e.g. 30"
                   className="w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900"
                 />
+
                 <p className="mt-2 text-sm text-slate-500">
                   Percentage of requests that can wait up to 24 hours for batch
                   processing.
@@ -498,6 +632,7 @@ export default function Home() {
               <h3 className="font-semibold text-red-800">
                 Please fix the following errors:
               </h3>
+
               <ul className="mt-2 list-inside list-disc text-sm text-red-700">
                 {errors.map((error, index) => (
                   <li key={index}>{error}</li>

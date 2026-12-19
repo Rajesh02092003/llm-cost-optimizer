@@ -35,23 +35,60 @@
 
 **Shipped today:**
 
-- Implemented the workload form with multiple workload entries, add/remove functionality, input validation, and localStorage persistence.
-- Integrated Groq-powered AI intake to convert plain-English workload descriptions into structured data.
-- Added Zod schema validation for AI-generated responses.
-- Implemented inferred-value indicators and editable workload previews before applying extracted data.
-- Added API error handling, input length validation, and malformed JSON handling.
-- Implemented production rate limiting and a daily LLM API spending limit using Upstash Redis.
-- Created and refined `PROMPTS.md`, `MODEL_TIERS.md`, and `PRICING_SOURCES.md`.
+- Implemented multiple workload entries with Add and Remove functionality.
+- Added workload form validation and localStorage persistence.
+- Integrated Groq API for Plain-English AI workload intake.
+- Implemented Zod schema validation for AI-generated responses.
+- Added inferred-value identification and review/edit functionality.
+- Implemented API error handling and input length validation.
+- Integrated Upstash Redis for rate limiting and daily LLM budget protection.
+- Added the $5 daily LLM budget cap.
+- Created and updated PROMPTS.md, MODEL_TIERS.md, and PRICING_SOURCES.md.
+- Successfully tested the application build and pushed implementation changes to GitHub.
+
+**Learned:**
+
+- React state management and form handling.
+- Next.js API routes and frontend-backend communication.
+- Zod schema validation and structured JSON responses.
+- Groq API integration and Redis-based rate limiting.
+
+**Stuck on:**
+
+- Faced and resolved AI intake validation and UI visibility issues.
+- Production-level API verification was still pending.
+
+**Tomorrow:**
+
+- Complete MVP 2 production verification.
+- Add automated tests.
+- Start MVP 3 — Deterministic Cost Engine.
+
+## Day 3 — 2026-12-17
+
+**Hours worked:** Approximately 1
+
+**Shipped today:**
+
 - Installed and configured Vitest for automated testing.
-- Added two automated tests in `src/lib/intake-schema.test.ts`:
-  - Valid LLM responses are accepted by the schema.
-  - Invalid LLM responses are rejected by the schema.
-- Both automated tests passed successfully (2/2).
-- Updated `TESTS.md` with automated test cases and execution instructions.
-- Successfully verified the production build.
+- Added the test script to package.json.
+- Created intake-schema.test.ts for AI intake schema validation.
+- Added tests for valid and invalid LLM responses.
+- Successfully executed both automated tests (2/2 passed).
+- Created TESTS.md to document project testing.
 
-**Learned:** React state management, API routes, Zod schema validation, Redis-based rate limiting and budget controls, environment variable management, and automated testing using Vitest.
+**Learned:**
 
-**Stuck on:** Resolved UI visibility and AI intake validation issues. Production-level failure handling and budget protection still need further verification.
+- Basics of automated testing using Vitest.
+- Writing test cases for Zod schema validation.
+- Running automated tests using npm scripts.
 
-**Tomorrow:** Begin MVP 3 — deterministic cost calculation engine, including model downgrades, prompt caching, batch processing, and routing savings.
+**Stuck on:**
+
+- MVP 2 production verification is still pending.
+
+**Tomorrow:**
+
+- Review MVP 2 implementation.
+- Complete production verification.
+- Proceed to MVP 3 — Deterministic Cost Engine.

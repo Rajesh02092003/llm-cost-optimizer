@@ -8,6 +8,11 @@ import { INTAKE_SYSTEM_PROMPT } from "@/lib/intake-prompt";
 const MAX_INPUT_LENGTH = 4000;
 const MODEL = "openai/gpt-oss-20b";
 
+// Reserve the full published input window plus the completion cap, rounded
+// upward to 1/10,000 USD units. No refunds for partial or failed calls.
+const MAX_COMPLETION = 1200;
+const RESERVATION = Math.ceil((131072 * 0.17 + MAX_COMPLETION * 0.36) / 100);
+
 const LIMIT_SCRIPT = `
 local ipCount = redis.call("INCR", KEYS[1])
 
@@ -19,17 +24,13 @@ if ipCount > tonumber(ARGV[2]) then
   return -1
 end
 
-local dailySpend = redis.call("INCRBY", KEYS[2], tonumber(ARGV[3]))
-
-if dailySpend == tonumber(ARGV[3]) then
-  redis.call("EXPIRE", KEYS[2], tonumber(ARGV[4]))
-end
-
-if dailySpend > tonumber(ARGV[5]) then
-  redis.call("DECRBY", KEYS[2], tonumber(ARGV[3]))
-  return -2
-end
-
+-- Within EVAL no other admission can run between the check and debit.
+local used = tonumber(redis.call("GET", KEYS[2]) or "0")
+local amount = tonumber(ARGV[3])
+if not used or used < 0 or used ~= math.floor(used) then return -3 end
+if used + amount > tonumber(ARGV[5]) then return -2 end
+local total = redis.call("INCRBY", KEYS[2], amount)
+if total == amount then redis.call("EXPIRE", KEYS[2], tonumber(ARGV[4])) end
 return 1
 `;
 
@@ -44,21 +45,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
-   let body: unknown;
+    let body: unknown;
 
-try {
-  body = await request.json();
-} catch {
-  return NextResponse.json(
-    { error: "Invalid JSON request body." },
-    { status: 400 },
-  );
-}
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON request body." },
+        { status: 400 },
+      );
+    }
 
-const description =
-  typeof body === "object" && body !== null && "description" in body
-    ? body.description
-    : undefined;
+    const description =
+      typeof body === "object" &&
+      body !== null &&
+      "description" in body
+        ? body.description
+        : undefined;
+
     if (
       typeof description !== "string" ||
       description.trim().length === 0
@@ -76,8 +80,8 @@ const description =
       );
     }
 
-    // Apply rate limits and daily budget only in production.
-    if (process.env.NODE_ENV === "production") {
+    // Do not retry an ambiguous debit. Provider attempts retain the reservation.
+    try {
       const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
       const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
 
@@ -98,6 +102,8 @@ const description =
       const redis = new Redis({
         url: redisUrl,
         token: redisToken,
+        retry: false,
+        signal: AbortSignal.timeout(5000),
       });
 
       const today = new Date().toISOString().slice(0, 10);
@@ -109,36 +115,45 @@ const description =
           `intake:budget:${today}`,
         ],
         [
-          3600,   // Rate-limit window: 1 hour
-          10,     // Maximum 10 requests per IP per hour
-          15,     // Reserve $0.0015 per request
-          172800, // Daily budget key expiry
-          50000,  // $5.00 represented in $0.0001 units
+          3600,
+          10,
+          RESERVATION,
+          172800,
+          50000,
         ],
       );
 
-      if (Number(limitResult) === -1) {
+      if (typeof limitResult !== "number" || ![1, -1, -2].includes(limitResult)) {
+        return NextResponse.json({ error: "AI budget check unavailable." }, { status: 503 });
+      }
+
+      if (limitResult === -1) {
         return NextResponse.json(
           { error: "Rate limit reached. Try again later." },
           { status: 429 },
         );
       }
 
-      if (Number(limitResult) === -2) {
+      if (limitResult === -2) {
         return NextResponse.json(
           { error: "Daily AI usage budget has been reached." },
           { status: 429 },
         );
       }
+      if (today !== new Date().toISOString().slice(0, 10)) {
+        return NextResponse.json({ error: "Daily budget reset. Please retry." }, { status: 503 });
+      }
+    } catch {
+      return NextResponse.json({ error: "AI budget check unavailable." }, { status: 503 });
     }
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);
 
-    let groqResponse: Response;
+    let content: unknown;
 
     try {
-      groqResponse = await fetch(
+      const groqResponse = await fetch(
         "https://api.groq.com/openai/v1/chat/completions",
         {
           method: "POST",
@@ -147,6 +162,7 @@ const description =
             "Content-Type": "application/json",
           },
           signal: controller.signal,
+          redirect: "error",
           body: JSON.stringify({
             model: MODEL,
             messages: [
@@ -215,26 +231,22 @@ const description =
                 },
               },
             },
-            max_completion_tokens: 1000,
+            max_completion_tokens: MAX_COMPLETION,
           }),
         },
       );
+      if (!groqResponse.ok) {
+        return NextResponse.json({ error: "AI service request failed. Please try again." }, { status: 502 });
+      }
+      const resultBody = await groqResponse.json();
+      content = resultBody?.choices?.[0]?.message?.content;
+    } catch {
+      return controller.signal.aborted
+        ? NextResponse.json({ error: "AI request timed out. Please try again." }, { status: 504 })
+        : NextResponse.json({ error: "AI service unavailable or returned invalid data." }, { status: 502 });
     } finally {
       clearTimeout(timeout);
     }
-
-    if (!groqResponse.ok) {
-      const errorText = await groqResponse.text();
-      console.error("Groq API error:", errorText);
-
-      return NextResponse.json(
-        { error: "AI service request failed. Please try again." },
-        { status: 502 },
-      );
-    }
-
-    const resultBody = await groqResponse.json();
-    const content = resultBody.choices?.[0]?.message?.content;
 
     if (typeof content !== "string") {
       return NextResponse.json(
@@ -243,10 +255,21 @@ const description =
       );
     }
 
-    const parsed = JSON.parse(content);
+    let parsed: unknown;
+
+    try {
+      parsed = JSON.parse(content);
+    } catch {
+      return NextResponse.json(
+        { error: "AI returned invalid JSON. Please try again." },
+        { status: 502 },
+      );
+    }
+
     const validated = intakeResponseSchema.safeParse(parsed);
 
     if (!validated.success) {
+
       return NextResponse.json(
         { error: "AI response did not pass validation." },
         { status: 422 },
@@ -255,16 +278,17 @@ const description =
 
     return NextResponse.json(validated.data);
   } catch (error) {
-    console.error("Intake error:", error);
 
-    const message =
-      error instanceof Error && error.name === "AbortError"
-        ? "AI request timed out. Please try again."
-        : "Unable to process the description. Please try again.";
+    const isTimeout =
+      error instanceof Error && error.name === "AbortError";
 
     return NextResponse.json(
-  { error: message },
-  { status: error instanceof Error && error.name === "AbortError" ? 504 : 500 },
-);
+      {
+        error: isTimeout
+          ? "AI request timed out. Please try again."
+          : "Unable to process the description. Please try again.",
+      },
+      { status: isTimeout ? 504 : 500 },
+    );
   }
 }

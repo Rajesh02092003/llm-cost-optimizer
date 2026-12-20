@@ -92,3 +92,42 @@
 - Review MVP 2 implementation.
 - Complete production verification.
 - Proceed to MVP 3 — Deterministic Cost Engine.
+
+### Day 4 — 2026-12-19
+
+**Hours worked:** 3
+
+Shipped Today:
+
+- Reviewed MVP 2 implementation.
+- Completed MVP 2 functional testing.
+- Verified multiple workload extraction and validation.
+- Tested AI-generated workload editing and applying changes.
+- Tested API input validation, malformed JSON handling, and character limits.
+- Successfully completed TypeScript checks.
+- Created src/lib/cost_engine.ts.
+- Added model pricing data for multiple LLM providers.
+- Implemented monthly cost calculation.
+- Added prompt caching and batch processing calculations.
+- Implemented model downgrade selection based on quality requirements.
+- Created Git commits for the cost engine.
+
+Stuck On:
+
+- MVP 2 production verification is still pending.
+- GitHub push initially encountered a network connection issue.
+- MVP 3 cost optimization logic is not yet fully completed.
+
+Learned:
+
+- Reviewed deterministic LLM cost calculations.
+- Learned how prompt caching and batch processing affect monthly costs.
+- Worked with model pricing and downgrade selection.
+- Practiced TypeScript checks and Git version control.
+
+Tomorrow:
+
+- Complete MVP 2 production verification.
+- Continue and complete MVP 3 cost optimization.
+- Implement routing savings and committed capacity calculations.
+- Start MVP 4 results and recommendations UI.

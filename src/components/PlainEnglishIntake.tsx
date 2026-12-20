@@ -1,5 +1,8 @@
 "use client";
 
+import { canonicalModelId } from "@/lib/cost_engine";
+import { labels, modelDescription } from "@/lib/workload-labels";
+import { intakeResponseSchema } from "@/lib/intake-schema";
 import { useState } from "react";
 
 type Field = {
@@ -25,8 +28,6 @@ type ModelOption = {
   tier: string;
   availability?: string;
 };
-
-type WorkloadValues = Omit<DraftWorkload, never>;
 
 type Props = {
   modelCatalog: Record<string, ModelOption[]>;
@@ -66,6 +67,7 @@ const OPTIONS: Partial<Record<keyof DraftWorkload, string[]>> = {
     "deepseek",
     "groq",
   ],
+
   taskType: [
     "chat",
     "classification",
@@ -74,6 +76,7 @@ const OPTIONS: Partial<Record<keyof DraftWorkload, string[]>> = {
     "rag",
     "agentic",
   ],
+
   qualityRequirement: [
     "must-stay-frontier",
     "good-enough",
@@ -97,9 +100,18 @@ export default function PlainEnglishIntake({ modelCatalog, onApply }: Props) {
         i === index
           ? {
               ...workload,
-              [key]: { value, inferred: false },
+              [key]: {
+                value,
+                inferred: false,
+              },
+
               ...(key === "provider"
-                ? { model: { value: "", inferred: false } }
+                ? {
+                    model: {
+                      value: "",
+                      inferred: false,
+                    },
+                  }
                 : {}),
             }
           : workload,
@@ -120,9 +132,14 @@ export default function PlainEnglishIntake({ modelCatalog, onApply }: Props) {
 
     try {
       const response = await fetch("/api/intake", {
+        signal: AbortSignal.timeout(30000),
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ description }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          description,
+        }),
       });
 
       const data = await response.json();
@@ -130,20 +147,32 @@ export default function PlainEnglishIntake({ modelCatalog, onApply }: Props) {
       if (!response.ok) {
         throw new Error(data.error || "Unable to extract workload.");
       }
-      console.log("AI Intake API Response:", data);
-      console.table(
-        data.workloads.map((w: DraftWorkload) => ({
-          taskType: w.taskType.value,
-          taskTypeInferred: w.taskType.inferred,
-          providerInferred: w.provider.inferred,
-          modelInferred: w.model.inferred,
-          qualityInferred: w.qualityRequirement.inferred,
-        })),
-      );
 
-      setDrafts(data.workloads);
+      const parsed = intakeResponseSchema.safeParse(data);
+      if (!parsed.success) throw new Error("AI returned invalid workload data.");
+      setDrafts(parsed.data.workloads.map(row => {
+        const draft = { ...row };
+        for (const key of Object.keys(FIELD_LABELS) as (keyof DraftWorkload)[]) {
+          const field = row[key];
+          const options = OPTIONS[key];
+          const value = field.value.trim();
+          draft[key] = { ...field, value: options && !options.includes(value) ? "" : value };
+        }
+        const model = canonicalModelId(draft.model.value);
+        const available = modelCatalog[draft.provider.value] ?? [];
+        draft.model.value = available.some(m => m.id === model) ? model : "";
+        return draft;
+      }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setError(
+        err instanceof Error && err.name === "TimeoutError"
+          ? "AI extraction timed out."
+          : err instanceof SyntaxError || err instanceof TypeError
+          ? "AI extraction is unavailable. Please try again."
+          : err instanceof Error
+          ? err.message
+          : "Something went wrong. You can continue with the manual form.",
+      );
     } finally {
       setLoading(false);
     }
@@ -163,32 +192,35 @@ export default function PlainEnglishIntake({ modelCatalog, onApply }: Props) {
     }));
 
     onApply(values);
+
     setDrafts([]);
     setDescription("");
     setError("");
   };
 
   return (
-    <section className="mt-8 rounded-xl border border-blue-200 bg-blue-50 p-6">
-      <h2 className="text-xl font-semibold text-slate-900">
+    <section className="mt-8 rounded-xl border border-blue-200 bg-blue-50 p-3 sm:p-6">
+      <h2 className="text-xl font-bold text-slate-900">
         Describe Your Workload with AI
       </h2>
 
       <p className="mt-2 text-sm text-slate-600">
-        Describe how your application uses AI in plain English. AI will extract
-        workload details for your review.
+        Describe how your application uses AI in plain English. Review and edit
+        every extracted value before adding it.
       </p>
 
       <textarea
+        aria-label="Describe your workload"
+        aria-describedby="description-counter"
         value={description}
         onChange={(e) => setDescription(e.target.value)}
         maxLength={4000}
         rows={5}
-        placeholder="Example: We use GPT-OSS through Groq for customer support. We process around 10,000 requests per month. Each request has about 1,500 input tokens and 500 output tokens. Around 30% of requests can wait for batch processing..."
+        placeholder="Example: We use GPT-OSS through Groq for customer support. We process around 10,000 requests per month, with 1,500 input tokens and 500 output tokens. 30% can wait for batch processing and 20% are simple requests suitable for a small model..."
         className="mt-4 w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900"
       />
 
-      <p className="mt-1 text-right text-xs text-slate-500">
+      <p id="description-counter" className="mt-1 text-right text-sm text-slate-700">
         {description.length}/4000 characters
       </p>
 
@@ -196,31 +228,33 @@ export default function PlainEnglishIntake({ modelCatalog, onApply }: Props) {
         type="button"
         onClick={extractWorkloads}
         disabled={loading}
-        className="mt-3 rounded-lg bg-blue-600 px-5 py-3 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+        className="mt-3 rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
       >
         {loading ? "Extracting..." : "Extract with AI"}
       </button>
 
       {error && (
-        <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
+        <p
+          role="alert"
+          className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800"
+        >
+          {error} Manual entry remains available below.
         </p>
       )}
 
       {drafts.length > 0 && (
         <div className="mt-6">
-          <h3 className="text-lg font-semibold text-slate-900">
+          <h3 className="text-lg font-bold text-slate-900">
             Review Extracted Workloads
           </h3>
 
           <p className="mt-1 text-sm text-slate-600">
-            Check and edit every value. Inferred values are marked. Unknown
-            values can remain blank.
+            Review inferred values and fill in missing details before calculating.
           </p>
 
           {drafts.map((workload, index) => (
-            <div key={index} className="mt-4 rounded-lg border bg-white p-4">
-              <h4 className="mb-4 font-semibold text-slate-800">
+            <div key={index} className="mt-4 rounded-lg border border-slate-300 bg-white p-3 sm:p-4 grid min-[720px]:grid-cols-2 gap-x-5">
+              <h4 className="col-span-full mb-4 font-bold text-slate-900">
                 Workload {index + 1}
               </h4>
 
@@ -229,18 +263,20 @@ export default function PlainEnglishIntake({ modelCatalog, onApply }: Props) {
                   const field = workload[key];
                   const options = OPTIONS[key];
 
-                  let modelOptions: ModelOption[] = [];
-
-                  if (key === "model") {
-                    modelOptions = modelCatalog[workload.provider.value] || [];
-                  }
+                  const modelOptions =
+                    key === "model"
+                      ? modelCatalog[workload.provider.value] || []
+                      : [];
 
                   return (
-                    <div key={key} className="mb-4">
-                      <label className="mb-1 block text-sm font-medium text-slate-700">
+                    <div key={key} className="mb-4 min-w-0">
+                      <label htmlFor={"draft-" + index + key} className="mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-800">
                         {FIELD_LABELS[key]}
-                        {field.inferred && (
-                          <span className="ml-2 rounded bg-amber-100 px-2 py-1 text-xs text-amber-800">
+
+                        {!field.value.trim() ? (
+                          <span className="text-sm text-red-800">Missing</span>
+                        ) : field.inferred && (
+                          <span className="rounded bg-amber-100 px-2 text-sm text-amber-900">
                             Inferred
                           </span>
                         )}
@@ -248,42 +284,53 @@ export default function PlainEnglishIntake({ modelCatalog, onApply }: Props) {
 
                       {options ? (
                         <select
+                          id={"draft-" + index + key}
                           value={field.value}
                           onChange={(e) =>
                             updateField(index, key, e.target.value)
                           }
-                          className="w-full rounded-lg border border-slate-300 bg-white p-3"
+                          className="w-full rounded-lg border border-slate-300 bg-white p-3 text-base"
                         >
                           <option value="">Unknown / Select</option>
+
                           {options.map((option) => (
                             <option key={option} value={option}>
-                              {option}
+                              {labels[option]}
                             </option>
                           ))}
                         </select>
                       ) : key === "model" ? (
-                        <select
-                          value={field.value}
-                          onChange={(e) =>
-                            updateField(index, key, e.target.value)
-                          }
-                          className="w-full rounded-lg border border-slate-300 bg-white p-3"
-                        >
-                          <option value="">Unknown / Select</option>
-                          {modelOptions.map((option) => (
-                            <option key={option.id} value={option.id}>
-                              {option.name} ({option.tier})
-                            </option>
-                          ))}
-                        </select>
+                        <>
+                          <select disabled={!workload.provider.value}
+                            id={"draft-" + index + key}
+                            value={field.value}
+                            onChange={(e) =>
+                              updateField(index, key, e.target.value)
+                            }
+                            className="w-full rounded-lg border border-slate-300 bg-white p-3 text-base"
+                          >
+                            <option value="">Unknown / Select</option>
+
+                            {modelOptions.map((option) => (
+                              <option key={option.id} value={option.id}>
+                                {option.name}
+                              </option>
+                            ))}
+                          </select>
+                          <p className="mt-1 text-sm text-slate-700">
+                            {modelOptions.filter(m => m.id === field.value).map(modelDescription)}
+                          </p>
+                        </>
                       ) : (
                         <input
                           type="text"
+                          inputMode="decimal"
+                          id={"draft-" + index + key}
                           value={field.value}
                           onChange={(e) =>
                             updateField(index, key, e.target.value)
                           }
-                          className="w-full rounded-lg border border-slate-300 bg-white p-3"
+                          className="w-full rounded-lg border border-slate-300 bg-white p-3 text-base"
                         />
                       )}
                     </div>
@@ -296,16 +343,16 @@ export default function PlainEnglishIntake({ modelCatalog, onApply }: Props) {
           <button
             type="button"
             onClick={applyWorkloads}
-            className="mt-5 rounded-lg bg-green-700 px-5 py-3 font-medium text-white hover:bg-green-800"
+            className="mt-5 rounded-lg bg-green-700 px-5 py-3 font-semibold text-white hover:bg-green-800"
           >
             Approve and Add to Workload Form
           </button>
         </div>
       )}
 
-      <p className="mt-4 text-xs text-slate-500">
-        You can always skip AI extraction and enter workload details manually
-        using the form below.
+      <p className="mt-4 text-sm text-slate-700">
+        You can skip AI extraction and enter workload details manually using the
+        form below.
       </p>
     </section>
   );

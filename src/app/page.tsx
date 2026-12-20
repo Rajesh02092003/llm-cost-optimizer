@@ -2,6 +2,10 @@
 
 import { useEffect, useState } from "react";
 import PlainEnglishIntake from "@/components/PlainEnglishIntake";
+import CostResults from "@/components/CostResults";
+
+import { MODEL_PRICING, getProvider, canonicalModelId, calculateWorkloadCost, totals } from "@/lib/cost_engine";
+import { labels, modelDescription } from "@/lib/workload-labels";
 
 type Workload = {
   id: number;
@@ -16,116 +20,12 @@ type Workload = {
   batchProcessingShare: string;
 };
 
-type ModelOption = {
-  id: string;
-  name: string;
-  tier: string;
-  availability?: string;
-};
+const MODEL_CATALOG: Record<string, typeof MODEL_PRICING> = Object.create(null);
+for (const model of MODEL_PRICING) {
+  (MODEL_CATALOG[getProvider(model.id)] ??= []).push(model);
+}
 
-const MODEL_CATALOG: Record<string, ModelOption[]> = {
-  openai: [
-    {
-      id: "gpt-6.3-astra",
-      name: "GPT-6.3 Astra",
-      tier: "Flagship",
-    },
-    {
-      id: "gpt-6.2-sol",
-      name: "GPT-6.2 Sol",
-      tier: "Mid-tier",
-    },
-    {
-      id: "gpt-6-luna",
-      name: "GPT-6 Luna",
-      tier: "Smallest",
-    },
-  ],
-  anthropic: [
-    {
-      id: "claude-fable-5-2",
-      name: "Claude Fable 5.2",
-      tier: "Flagship",
-    },
-    {
-      id: "claude-sonnet-5-5",
-      name: "Claude Sonnet 5.5",
-      tier: "Mid-tier",
-    },
-    {
-      id: "claude-haiku-5-5",
-      name: "Claude Haiku 5.5",
-      tier: "Smallest",
-    },
-  ],
-  "google-gemini": [
-    {
-      id: "gemini-3.1-pro-preview",
-      name: "Gemini 3.1 Pro",
-      tier: "Flagship",
-      availability: "Preview",
-    },
-    {
-      id: "gemini-3.5-flash",
-      name: "Gemini 3.5 Flash",
-      tier: "Mid-tier",
-    },
-    {
-      id: "gemini-3.1-flash-lite",
-      name: "Gemini 3.1 Flash-Lite",
-      tier: "Smallest",
-    },
-  ],
-  mistral: [
-    {
-      id: "mistral-large-4",
-      name: "Mistral Large 4",
-      tier: "Flagship",
-    },
-    {
-      id: "mistral-small-2603",
-      name: "Mistral Small 4",
-      tier: "Mid-tier",
-    },
-    {
-      id: "ministral-3b-2512",
-      name: "Ministral 3B",
-      tier: "Smallest",
-    },
-  ],
-  deepseek: [
-    {
-      id: "deepseek-v4-pro",
-      name: "DeepSeek V4 Pro",
-      tier: "Flagship",
-    },
-    {
-      id: "deepseek-flash",
-      name: "DeepSeek V4.1 Flash",
-      tier: "Smallest",
-    },
-  ],
-  groq: [
-    {
-      id: "openai/gpt-oss-120b",
-      name: "GPT-OSS 120B",
-      tier: "Flagship",
-    },
-    {
-      id: "qwen/qwen3.8-27b",
-      name: "Qwen 3.8 27B",
-      tier: "Mid-tier",
-      availability: "Preview",
-    },
-    {
-      id: "openai/gpt-oss-20b",
-      name: "GPT-OSS 20B",
-      tier: "Smallest",
-    },
-  ],
-};
-
-const createEmptyWorkload = (id: number): Workload => ({
+const empty = (id: number): Workload => ({
   id,
   provider: "",
   model: "",
@@ -138,515 +38,481 @@ const createEmptyWorkload = (id: number): Workload => ({
   batchProcessingShare: "",
 });
 
-const isValidInteger = (value: string, min: number) => {
-  const number = Number(value);
+const whole = (v: string, min: number) =>
+  v.trim() !== "" && Number.isSafeInteger(Number(v)) && Number(v) >= min;
 
-  return value.trim() !== "" && Number.isInteger(number) && number >= min;
-};
-
-const isValidPercentage = (value: string) => {
-  const number = Number(value);
-
-  return (
-    value.trim() !== "" &&
-    Number.isFinite(number) &&
-    number >= 0 &&
-    number <= 100
-  );
-};
+const pct = (v: string) =>
+  v.trim() !== "" &&
+  Number.isFinite(Number(v)) &&
+  Number(v) >= 0 &&
+  Number(v) <= 100;
 
 export default function Home() {
-  const [workloads, setWorkloads] = useState<Workload[]>([
-    createEmptyWorkload(1),
-  ]);
-
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [workloads, setWorkloads] = useState<Workload[]>([empty(1)]);
+  const [storageError, setStorageError] = useState("");
+  const [loaded, setLoaded] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
-  const [isValid, setIsValid] = useState(false);
+  const [valid, setValid] = useState(false);
 
-  // Load saved workloads from Local Storage
   useEffect(() => {
-    try {
-      const savedWorkloads = localStorage.getItem("llm-workloads");
-
-      if (savedWorkloads) {
-        const parsedWorkloads = JSON.parse(savedWorkloads);
-
-        if (Array.isArray(parsedWorkloads) && parsedWorkloads.length > 0) {
-          setWorkloads(parsedWorkloads);
+    // Defer browser storage until hydration. Never replace unreadable saved data.
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      try {
+        const saved = localStorage.getItem("llm-workloads");
+        if (saved) {
+          const rows: unknown = JSON.parse(saved);
+          if (!Array.isArray(rows)) throw new Error();
+          const restored = rows.map((row, index) => {
+            if (!row || typeof row !== "object" || Array.isArray(row)) throw new Error();
+            const item = empty(index + 1);
+            for (const key of Object.keys(item) as (keyof Workload)[]) {
+              if (key === "id" || row[key] === undefined) continue;
+              if (typeof row[key] !== "string") throw new Error();
+              item[key] = row[key];
+            }
+            item.model = canonicalModelId(item.model);
+            return item;
+          });
+          if (restored.length) setWorkloads(restored);
+          const backup = "llm-workloads-before-nine-fields";
+          if (rows.some(row => "easyRequestShare" in row || "cacheHitShare" in row || "cacheHours" in row)
+              && localStorage.getItem(backup) === null) {
+            localStorage.setItem(backup, saved);
+          }
         }
+        setLoaded(true);
+      } catch {
+        setStorageError("Saved workloads could not be read. Changes will stay on this page only.");
       }
-    } catch {
-      console.error("Unable to load saved workloads.");
-    }
-
-    setIsLoaded(true);
+    });
+    return () => { cancelled = true; };
   }, []);
 
-  // Save workloads whenever they change
   useEffect(() => {
-    if (isLoaded) {
+    if (loaded) {
       try {
         localStorage.setItem("llm-workloads", JSON.stringify(workloads));
       } catch {
         console.error("Unable to save workloads.");
       }
     }
-  }, [workloads, isLoaded]);
+  }, [workloads, loaded]);
 
-  const addWorkload = () => {
-    const nextId = Math.max(...workloads.map((workload) => workload.id), 0) + 1;
-
-    setWorkloads([...workloads, createEmptyWorkload(nextId)]);
-    setErrors([]);
-    setIsValid(false);
-  };
-
-  const removeWorkload = (id: number) => {
-    if (workloads.length === 1) return;
-
-    setWorkloads(workloads.filter((workload) => workload.id !== id));
-
-    setErrors([]);
-    setIsValid(false);
-  };
-
-  const updateWorkload = (id: number, field: keyof Workload, value: string) => {
-    setWorkloads((currentWorkloads) =>
-      currentWorkloads.map((workload) =>
-        workload.id === id
+  const update = (id: number, key: keyof Workload, value: string) => {
+    setWorkloads((ws) =>
+      ws.map((w) =>
+        w.id === id
           ? {
-              ...workload,
-              [field]: value,
-              ...(field === "provider" ? { model: "" } : {}),
+              ...w,
+              [key]: value,
+              ...(key === "provider" ? { model: "" } : {}),
             }
-          : workload,
+          : w,
       ),
     );
 
     setErrors([]);
-    setIsValid(false);
+    setValid(false);
   };
 
-  const validateWorkloads = () => {
-    const newErrors: string[] = [];
+  const add = () => {
+    setWorkloads((ws) => [
+      ...ws,
+      empty(Math.max(0, ...ws.map((w) => w.id)) + 1),
+    ]);
 
-    workloads.forEach((workload, index) => {
-      const number = index + 1;
+    setValid(false);
+    setErrors([]);
+  };
 
-      if (!workload.provider) {
-        newErrors.push(`Workload ${number}: Select an AI Provider.`);
+  const remove = (id: number) => {
+    setWorkloads((ws) =>
+      ws.length === 1 ? ws : ws.filter((w) => w.id !== id),
+    );
+
+    setValid(false);
+    setErrors([]);
+  };
+
+  const validate = () => {
+    const next: string[] = [];
+
+    workloads.forEach((w, i) => {
+      const n = i + 1;
+
+      if (!w.provider) {
+        next.push(`Workload ${n}: Select an AI Provider.`);
       }
 
-      if (!workload.model) {
-        newErrors.push(`Workload ${number}: Select an AI Model.`);
-      } else if (
-        workload.provider &&
-        !MODEL_CATALOG[workload.provider]?.some(
-          (model) => model.id === workload.model,
+      if (
+        !w.model ||
+        !MODEL_CATALOG[w.provider]?.some((m) => m.id === w.model)
+      ) {
+        next.push(`Workload ${n}: Select a valid AI Model.`);
+      }
+
+      if (!whole(w.monthlyRequests, 1)) {
+        next.push(
+          `Workload ${n}: Monthly Requests must be a positive whole number.`,
+        );
+      }
+
+      if (!whole(w.inputTokens, 0)) {
+        next.push(
+          `Workload ${n}: Average Input Tokens must be a non-negative whole number.`,
+        );
+      }
+
+      if (!whole(w.outputTokens, 0)) {
+        next.push(
+          `Workload ${n}: Average Output Tokens must be a non-negative whole number.`,
+        );
+      }
+
+      if (
+        ![
+          "chat",
+          "classification",
+          "summarization",
+          "code-generation",
+          "rag",
+          "agentic",
+        ].includes(w.taskType)
+      ) {
+        next.push(`Workload ${n}: Select a valid Task Type.`);
+      }
+
+      if (
+        !["must-stay-frontier", "good-enough", "cheapest-that-works"].includes(
+          w.qualityRequirement,
         )
       ) {
-        newErrors.push(
-          `Workload ${number}: Select a valid model for the chosen provider.`,
+        next.push(`Workload ${n}: Select a Quality Requirement.`);
+      }
+
+      if (!pct(w.repeatedPrefixShare)) {
+        next.push(
+          `Workload ${n}: Repeated Prefix Share must be between 0 and 100.`,
         );
       }
 
-      if (!isValidInteger(workload.monthlyRequests, 1)) {
-        newErrors.push(
-          `Workload ${number}: Monthly Requests must be a whole number greater than or equal to 1.`,
+      if (!pct(w.batchProcessingShare)) {
+        next.push(
+          `Workload ${n}: Batch Processing Share must be between 0 and 100.`,
         );
       }
 
-      if (!isValidInteger(workload.inputTokens, 0)) {
-        newErrors.push(
-          `Workload ${number}: Average Input Tokens must be a non-negative whole number.`,
-        );
-      }
-
-      if (!isValidInteger(workload.outputTokens, 0)) {
-        newErrors.push(
-          `Workload ${number}: Average Output Tokens must be a non-negative whole number.`,
-        );
-      }
-
-      if (!workload.taskType) {
-        newErrors.push(`Workload ${number}: Select a Task Type.`);
-      }
-
-      if (!workload.qualityRequirement) {
-        newErrors.push(`Workload ${number}: Select a Quality Requirement.`);
-      }
-
-      if (!isValidPercentage(workload.repeatedPrefixShare)) {
-        newErrors.push(
-          `Workload ${number}: Repeated Prefix Share must be between 0 and 100.`,
-        );
-      }
-
-      if (!isValidPercentage(workload.batchProcessingShare)) {
-        newErrors.push(
-          `Workload ${number}: Batch Processing Share must be between 0 and 100.`,
-        );
-      }
     });
 
-    setErrors(newErrors);
-    setIsValid(newErrors.length === 0);
+    if (!next.length) {
+      try {
+        const rows = workloads.map((w, i) => {
+          try {
+            return calculateWorkloadCost(w, MODEL_PRICING.find(m => m.id === w.model)!);
+          } catch (err) {
+            throw new Error("Workload " + (i + 1) + ": " + (err instanceof Error ? err.message : "Check inputs."));
+          }
+        });
+        totals(rows);
+      } catch (err) {
+        next.push(err instanceof Error ? err.message : "Check workload values.");
+      }
+    }
+    setErrors(next);
+    setValid(next.length === 0);
   };
 
-  const applyAIWorkloads = (extracted: Omit<Workload, "id">[]) => {
+  const applyAI = (items: Omit<Workload, "id">[]) => {
     setWorkloads((current) => {
-      const isEmpty = (workload: Workload) =>
-        !workload.provider &&
-        !workload.model &&
-        !workload.monthlyRequests &&
-        !workload.inputTokens &&
-        !workload.outputTokens &&
-        !workload.taskType &&
-        !workload.qualityRequirement;
+      const emptyIndex = current.findIndex(
+        (w) => Object.entries(empty(w.id)).every(([key, value]) => w[key as keyof Workload] === value),
+      );
 
-      const firstEmptyIndex = current.findIndex(isEmpty);
+      const base = [...current];
+      const remaining = [...items];
 
-      let updatedWorkloads = [...current];
-      let remainingWorkloads = [...extracted];
-
-      if (firstEmptyIndex !== -1 && remainingWorkloads.length > 0) {
-        updatedWorkloads[firstEmptyIndex] = {
-          ...remainingWorkloads[0],
-          id: current[firstEmptyIndex].id,
+      if (emptyIndex >= 0 && remaining.length) {
+        base[emptyIndex] = {
+          ...remaining.shift()!,
+          id: base[emptyIndex].id,
         };
-
-        remainingWorkloads.shift();
       }
 
-      const startId =
-        Math.max(...updatedWorkloads.map((workload) => workload.id), 0) + 1;
+      const nextId = Math.max(0, ...base.map((w) => w.id)) + 1;
 
-      const newWorkloads = remainingWorkloads.map((workload, index) => ({
-        ...workload,
-        id: startId + index,
-      }));
-
-      return [...updatedWorkloads, ...newWorkloads];
+      return [
+        ...base,
+        ...remaining.map((w, i) => ({
+          ...w,
+          id: nextId + i,
+        })),
+      ];
     });
 
     setErrors([]);
-    setIsValid(false);
+    setValid(false);
   };
 
+  const inputClass =
+    "w-full min-w-0 rounded-lg border border-slate-300 bg-white p-3 text-base text-slate-900 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200";
+
+  const labelClass = "mb-2 block text-sm font-semibold text-slate-800";
+
+  const field = (
+    w: Workload,
+    key: keyof Workload,
+    label: string,
+    placeholder = "",
+    type = "text",
+  ) => (
+    <div className="mt-4 min-w-0" key={key}>
+      <label htmlFor={w.id + key} className={labelClass}>{label}</label>
+
+      <input
+        id={w.id + key}
+        type={type}
+        min={type === "number" ? "0" : undefined}
+        step={key.endsWith("Share") ? "any" : 1}
+        max={key.endsWith("Share") ? 100 : undefined}
+        value={w[key] ?? ""}
+        onChange={(e) => update(w.id, key, e.target.value)}
+        placeholder={placeholder}
+        className={inputClass}
+      />
+    </div>
+  );
+
   return (
-    <main className="min-h-screen bg-slate-50 px-6 py-12">
-      <div className="mx-auto max-w-4xl">
+    <main className="min-h-screen [overflow-wrap:anywhere] bg-slate-50 px-3 py-8 sm:px-6 sm:py-12">
+      <div className="mx-auto w-full min-w-0 max-w-4xl">
         <h1 className="text-3xl font-bold text-slate-900">
           LLM Cost Optimizer
         </h1>
 
-        <p className="mt-2 text-slate-600">
+        <p className="mt-2 text-slate-700">
           Understand your AI spending and find ways to reduce it.
         </p>
-        <PlainEnglishIntake
-          modelCatalog={MODEL_CATALOG}
-          onApply={applyAIWorkloads}
-        />
 
-        <section className="mt-8 rounded-xl border bg-white p-6 shadow-sm">
-          <h2 className="text-xl font-semibold text-slate-900">
+        <PlainEnglishIntake modelCatalog={MODEL_CATALOG} onApply={applyAI} />
+
+        <section className="mt-8 min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-6">
+          <h2 className="text-xl font-bold text-slate-900">
             Add Your Workload
           </h2>
 
-          <p className="mt-2 text-sm text-slate-600">
-            Enter the details of your current AI model usage.
+          <p className="mt-2 text-sm text-slate-700">
+            Enter your current AI model usage. This browser saves your form when local storage is available.
           </p>
 
-          {workloads.map((workload, index) => (
+          {storageError && <p role="alert" className="mt-2 text-amber-900">{storageError}</p>}
+
+          {workloads.map((w, index) => (
             <div
-              key={workload.id}
-              className="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4"
+              key={w.id}
+              className="mt-6 min-w-0 rounded-lg border border-slate-300 bg-slate-50 p-3 sm:p-4 grid min-[720px]:grid-cols-2 gap-x-5"
             >
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-semibold text-slate-800">
+              <div className="col-span-full flex flex-wrap items-center justify-between gap-3">
+                <h3 className="text-lg font-bold text-slate-900">
                   Workload {index + 1}
                 </h3>
 
                 <button
                   type="button"
-                  onClick={() => removeWorkload(workload.id)}
+                  onClick={() => remove(w.id)}
                   disabled={workloads.length === 1}
-                  className="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="shrink-0 rounded-lg border border-red-300 bg-white px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40"
                 >
                   Remove
                 </button>
               </div>
 
-              <div className="mt-4">
-                <label className="mb-2 block text-sm font-medium text-slate-700">
-                  AI Provider
-                </label>
+              <div className="mt-4 min-w-0">
+                <label htmlFor={w.id + "provider"} className={labelClass}>AI Provider</label>
 
                 <select
-                  value={workload.provider}
-                  onChange={(event) =>
-                    updateWorkload(workload.id, "provider", event.target.value)
-                  }
-                  className="w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900"
+                  id={w.id + "provider"}
+                  value={w.provider}
+                  onChange={(e) => update(w.id, "provider", e.target.value)}
+                  className={inputClass}
                 >
                   <option value="">Select a provider</option>
-                  <option value="openai">OpenAI</option>
-                  <option value="anthropic">Anthropic</option>
-                  <option value="google-gemini">Google Gemini</option>
-                  <option value="mistral">Mistral</option>
-                  <option value="deepseek">DeepSeek</option>
-                  <option value="groq">Groq</option>
+                  <option value="openai">{labels["openai"]}</option>
+                  <option value="anthropic">{labels["anthropic"]}</option>
+                  <option value="google-gemini">{labels["google-gemini"]}</option>
+                  <option value="mistral">{labels["mistral"]}</option>
+                  <option value="deepseek">{labels["deepseek"]}</option>
+                  <option value="groq">{labels["groq"]}</option>
                 </select>
               </div>
 
-              <div className="mt-4">
-                <label className="mb-2 block text-sm font-medium text-slate-700">
-                  AI Model
-                </label>
+              <div className="mt-4 min-w-0">
+                <label htmlFor={w.id + "model"} className={labelClass}>AI Model</label>
 
                 <select
-                  value={workload.model}
-                  onChange={(event) =>
-                    updateWorkload(workload.id, "model", event.target.value)
-                  }
-                  disabled={!workload.provider}
-                  className="w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900"
+                  id={w.id + "model"}
+                  value={w.model}
+                  onChange={(e) => update(w.id, "model", e.target.value)}
+                  disabled={!w.provider}
+                  className={inputClass}
                 >
                   <option value="">Select a model</option>
 
-                  {(MODEL_CATALOG[workload.provider] || []).map((model) => (
-                    <option key={model.id} value={model.id}>
-                      {model.name} ({model.tier}
-                      {model.availability ? ` · ${model.availability}` : ""})
+                  {(MODEL_CATALOG[w.provider] || []).map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
                     </option>
                   ))}
                 </select>
-
-                {workload.provider === "deepseek" && (
-                  <p className="mt-2 text-sm text-amber-700">
-                    Only two current API models are included in the verified
-                    DeepSeek catalog.
+                {w.model && (
+                  <p className="mt-1 text-sm text-slate-700">
+                    {MODEL_CATALOG[w.provider]?.filter(m => m.id === w.model).map(modelDescription)}
                   </p>
                 )}
               </div>
 
-              <div className="mt-4">
-                <label className="mb-2 block text-sm font-medium text-slate-700">
-                  Monthly Requests
-                </label>
+              {field(
+                w,
+                "monthlyRequests",
+                "Monthly Requests",
+                "e.g. 10000",
+                "number",
+              )}
 
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={workload.monthlyRequests}
-                  onChange={(event) =>
-                    updateWorkload(
-                      workload.id,
-                      "monthlyRequests",
-                      event.target.value,
-                    )
-                  }
-                  placeholder="e.g. 10000"
-                  className="w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900"
-                />
-              </div>
+              {field(
+                w,
+                "inputTokens",
+                "Average Input Tokens",
+                "e.g. 1500",
+                "number",
+              )}
 
-              <div className="mt-4">
-                <label className="mb-2 block text-sm font-medium text-slate-700">
-                  Average Input Tokens
-                </label>
+              {field(
+                w,
+                "outputTokens",
+                "Average Output Tokens",
+                "e.g. 500",
+                "number",
+              )}
 
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={workload.inputTokens}
-                  onChange={(event) =>
-                    updateWorkload(
-                      workload.id,
-                      "inputTokens",
-                      event.target.value,
-                    )
-                  }
-                  placeholder="e.g. 1500"
-                  className="w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900"
-                />
-              </div>
-
-              <div className="mt-4">
-                <label className="mb-2 block text-sm font-medium text-slate-700">
-                  Average Output Tokens
-                </label>
-
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={workload.outputTokens}
-                  onChange={(event) =>
-                    updateWorkload(
-                      workload.id,
-                      "outputTokens",
-                      event.target.value,
-                    )
-                  }
-                  placeholder="e.g. 500"
-                  className="w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900"
-                />
-              </div>
-
-              <div className="mt-4">
-                <label className="mb-2 block text-sm font-medium text-slate-700">
-                  Task Type
-                </label>
+              <div className="mt-4 min-w-0">
+                <label htmlFor={w.id + "taskType"} className={labelClass}>Task Type</label>
 
                 <select
-                  value={workload.taskType}
-                  onChange={(event) =>
-                    updateWorkload(workload.id, "taskType", event.target.value)
-                  }
-                  className="w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900"
+                  id={w.id + "taskType"}
+                  value={w.taskType}
+                  onChange={(e) => update(w.id, "taskType", e.target.value)}
+                  className={inputClass}
                 >
                   <option value="">Select task type</option>
-                  <option value="chat">Chat</option>
-                  <option value="classification">
-                    Classification / Extraction
-                  </option>
-                  <option value="summarization">Summarisation</option>
-                  <option value="code-generation">Code Generation</option>
-                  <option value="rag">RAG / Q&A</option>
-                  <option value="agentic">Agentic / Multi-step</option>
+                  <option value="chat">{labels["chat"]}</option>
+                  <option value="classification">{labels["classification"]}</option>
+                  <option value="summarization">{labels["summarization"]}</option>
+                  <option value="code-generation">{labels["code-generation"]}</option>
+                  <option value="rag">{labels["rag"]}</option>
+                  <option value="agentic">{labels["agentic"]}</option>
                 </select>
               </div>
 
-              <div className="mt-4">
-                <label className="mb-2 block text-sm font-medium text-slate-700">
-                  Quality Requirement
-                </label>
+              <div className="mt-4 min-w-0">
+                <label htmlFor={w.id + "qualityRequirement"} className={labelClass}>Quality Requirement</label>
 
                 <select
-                  value={workload.qualityRequirement}
-                  onChange={(event) =>
-                    updateWorkload(
-                      workload.id,
-                      "qualityRequirement",
-                      event.target.value,
-                    )
+                  id={w.id + "qualityRequirement"}
+                  value={w.qualityRequirement}
+                  onChange={(e) =>
+                    update(w.id, "qualityRequirement", e.target.value)
                   }
-                  className="w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900"
+                  className={inputClass}
                 >
                   <option value="">Select quality requirement</option>
-                  <option value="must-stay-frontier">Must stay frontier</option>
-                  <option value="good-enough">Good enough is fine</option>
-                  <option value="cheapest-that-works">
-                    Cheapest that works
-                  </option>
+                  <option value="must-stay-frontier">{labels["must-stay-frontier"]}</option>
+                  <option value="good-enough">{labels["good-enough"]}</option>
+                  <option value="cheapest-that-works">{labels["cheapest-that-works"]}</option>
                 </select>
               </div>
 
-              <div className="mt-4">
-                <label className="mb-2 block text-sm font-medium text-slate-700">
-                  Repeated Prefix Share (%)
-                </label>
+              <div className="min-w-0">
+                {field(
+                  w,
+                  "repeatedPrefixShare",
+                  "Repeated Prefix Share (%)",
+                  "e.g. 40",
+                  "number",
+                )}
 
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={workload.repeatedPrefixShare}
-                  onChange={(event) =>
-                    updateWorkload(
-                      workload.id,
-                      "repeatedPrefixShare",
-                      event.target.value,
-                    )
-                  }
-                  placeholder="e.g. 40"
-                  className="w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900"
-                />
-
-                <p className="mt-2 text-sm text-slate-500">
-                  Percentage of input tokens that repeat across requests.
+                <p className="mt-1 text-sm leading-relaxed text-slate-700">
+                  Share of input tokens that repeat across requests and may
+                  qualify for prompt caching.
                 </p>
               </div>
 
-              <div className="mt-4">
-                <label className="mb-2 block text-sm font-medium text-slate-700">
-                  Batch Processing Share (%)
-                </label>
+              <div className="min-w-0">
+                {field(
+                  w,
+                  "batchProcessingShare",
+                  "Batch Processing Share (%)",
+                  "e.g. 30",
+                  "number",
+                )}
 
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={workload.batchProcessingShare}
-                  onChange={(event) =>
-                    updateWorkload(
-                      workload.id,
-                      "batchProcessingShare",
-                      event.target.value,
-                    )
-                  }
-                  placeholder="e.g. 30"
-                  className="w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900"
-                />
-
-                <p className="mt-2 text-sm text-slate-500">
-                  Percentage of requests that can wait up to 24 hours for batch
+                <p className="mt-1 text-sm leading-relaxed text-slate-700">
+                  Share of requests that can wait up to 24 hours for batch
                   processing.
                 </p>
               </div>
+
             </div>
           ))}
 
           <div className="mt-8">
             <button
               type="button"
-              onClick={addWorkload}
-              className="rounded-lg bg-blue-600 px-5 py-3 font-medium text-white hover:bg-blue-700"
+              onClick={add}
+              className="rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700"
             >
               + Add Another Workload
             </button>
 
-            <p className="mt-3 text-sm text-slate-600">
+            <p className="mt-3 text-sm font-medium text-slate-700">
               Total Workloads: {workloads.length}
             </p>
           </div>
 
-          <div className="mt-6">
-            <button
-              type="button"
-              onClick={validateWorkloads}
-              className="rounded-lg bg-slate-900 px-5 py-3 font-medium text-white hover:bg-slate-700"
-            >
-              Validate Workloads
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={validate}
+            className="mt-6 rounded-lg bg-slate-900 px-5 py-3 font-semibold text-white hover:bg-slate-700"
+          >
+            Validate and Estimate Cost
+          </button>
 
           {errors.length > 0 && (
-            <div className="mt-5 rounded-lg border border-red-300 bg-red-50 p-4">
-              <h3 className="font-semibold text-red-800">
+            <div
+              role="alert"
+              className="mt-5 rounded-lg border border-red-300 bg-red-50 p-4"
+            >
+              <h3 className="font-bold text-red-900">
                 Please fix the following errors:
               </h3>
 
-              <ul className="mt-2 list-inside list-disc text-sm text-red-700">
-                {errors.map((error, index) => (
-                  <li key={index}>{error}</li>
+              <ul className="mt-2 list-inside list-disc text-sm text-red-800">
+                {errors.map((e, i) => (
+                  <li key={i}>{e}</li>
                 ))}
               </ul>
             </div>
           )}
 
-          {isValid && (
-            <p className="mt-5 rounded-lg border border-green-300 bg-green-50 p-4 font-medium text-green-700">
-              All workloads are valid!
+          {valid && (
+            <p className="mt-5 rounded-lg border border-green-300 bg-green-50 p-4 font-semibold text-green-800">
+              All workloads are valid. Your estimate is below.
             </p>
           )}
         </section>
+
+        {valid && <CostResults workloads={workloads} />}
       </div>
     </main>
   );

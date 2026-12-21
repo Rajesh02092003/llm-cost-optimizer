@@ -32,7 +32,7 @@ The repeated failures with fresh addresses were the reason to reconsider the ori
 
 The early intake flow had a schema mismatch. The structure of the model’s response did not consistently match the workload data the application expected. I can confirm that problem from the project history, but I can’t reliably reconstruct the exact description I submitted or the response it produced.
 
-The first change was to align the prompt with the nine fields in the workload form. We removed an extra field for the share of easy requests and made the expected JSON structure explicit. For each field, the model returns a value and a flag indicating whether it inferred that value. The prompt tells the model to leave unknown values blank so the user can fill them in.
+The first change was to align the prompt with the nine required fields in the workload form. We removed an extra field for the share of easy requests and made the expected JSON structure explicit. For each field, the model returns a value and a flag indicating whether it inferred that value. The prompt tells the model to leave unknown values blank so the user can fill them in.
 
 We also changed how the application handles the response. The request specifies a structured output schema, and the server independently validates the returned JSON with Zod before passing it to the review form. If validation fails, the application explains the problem and keeps manual entry available.
 
@@ -54,4 +54,4 @@ One mistake I caught was in a results-page refinement. Codex placed the monthly 
 - **Code quality — 6/10.** The project uses structured validation, deterministic cost calculations, server-side protections and automated tests, but I want to strengthen my ability to explain and maintain the areas where I relied on implementation assistance.
 - **Design sense — 7/10.** I preserved the product’s visual identity and asked for changes to the chart layout and financial typography when the results became difficult to scan, even though the page passed responsive checks.
 - **Problem-solving — 6/10.** I compared expected behavior with observed results and directed further investigation when the network limit persisted after a restart, while recognizing that I still need more practice diagnosing these failures independently.
-- **Product thinking — 7/10.** I prioritized showing useful estimates before asking for an email and keeping contact details out of shared reports, but customer interviews are still needed to validate whether those choices address the concerns of people who pay for LLM APIs.
+- **Product thinking — 7/10.** I prioritized showing useful estimates before asking for an email and keeping contact details out of shared reports, but more conversations with confirmed API buyers are needed to validate whether those choices address the concerns of people who pay for LLM APIs.

@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { Redis } from "@upstash/redis";
 import { z } from "zod";
 import { MODEL_PRICING } from "../../../lib/cost_engine";
+import { clientAddress } from "../../../lib/lead-rate-limit";
+import { readBoundedJson } from "../../../lib/bounded-json";
 
 const catalog = new Set(MODEL_PRICING.map(model => model.id));
 const signup = z.object({
@@ -28,7 +30,9 @@ export async function POST(request: Request) {
     return response(403);
   }
   if (Number(request.headers.get("content-length")) > 4096) return response(413);
-  const parsed = signup.safeParse(await request.json().catch(() => null));
+  const body = await readBoundedJson(request, 4096).catch(() => null);
+  if (body === undefined) return response(413);
+  const parsed = signup.safeParse(body);
   if (!parsed.success) return response(400);
 
   const url = process.env.UPSTASH_REDIS_REST_URL;
@@ -39,8 +43,8 @@ export async function POST(request: Request) {
     email: parsed.data.email,
     models: [...new Set(parsed.data.models)].sort(),
   });
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   try {
+    const ip = clientAddress(request.headers);
     const redis = new Redis({ url, token, retry: false, signal: AbortSignal.timeout(5000) });
     const result = await redis.eval(storeOnce,
       ["price-drop:rate:" + hash(ip), "price-drop:stack:" + hash(record)], [record]);

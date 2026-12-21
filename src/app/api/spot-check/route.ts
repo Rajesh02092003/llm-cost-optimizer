@@ -1,3 +1,4 @@
+import { readBoundedJson } from "../../../lib/bounded-json";
 import { Redis } from "@upstash/redis";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -13,28 +14,11 @@ const input = z.strictObject({
 const cap = 512;
 const fail = (status: number, error: string) => Response.json({ error }, { status });
 
-async function read(request: Request) {
-  const reader = request.body?.getReader();
-  if (!reader) return;
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  let size = 0, text = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) return input.parse(JSON.parse(text + decoder.decode()));
-    size += value.length;
-    if (size > 4096) {
-      await reader.cancel();
-      return;
-    }
-    text += decoder.decode(value, { stream: true });
-  }
-}
-
 export async function POST(request: Request) {
   if (!process.env.APP_BASE_URL || request.headers.get("origin") !== process.env.APP_BASE_URL.replace(/\/$/, "")) {
     return fail(403, "Use the configured TokenTuner site.");
   }
-  const body = await read(request).catch(() => null);
+  const body = await readBoundedJson(request, 4096).then(value => input.parse(value)).catch(() => null);
   if (!body) return fail(400, "Check the workload and enter 1–600 characters.");
   let row;
   try {

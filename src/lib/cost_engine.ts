@@ -100,7 +100,7 @@ export function getRequiredQuality(requirement:string, taskType:string):number {
 }
 
 function validateWorkload(w:WorkloadInput) {
-  if ([w.inputTokens, w.outputTokens, w.repeatedPrefixShare, w.batchProcessingShare, w.easyRequestShare ?? "0"].some(value => !value?.trim())) {
+  if ([w.inputTokens, w.outputTokens, w.repeatedPrefixShare, w.batchProcessingShare].some(value => !value?.trim())) {
     throw new Error("Enter token counts and shares, using zero where appropriate.");
   }
   const requests = Number(w.monthlyRequests);
@@ -336,6 +336,11 @@ export function calculateWorkloadCost(workload: WorkloadInput, currentModel: Mod
     ...v, requests: 2, hitShare: 0.5, hours: 0,
   });
   const small = models.find(m => m.quality === 1 && m.id !== current.id);
+  // Isolate the requested split against current list cost, even if a full switch wins.
+  const split = small && current.quality >= requiredQuality && v.routeShare > 0
+    ? (currentCost - standardCost(v.inputTokens, v.outputTokens, small)) * v.routeShare : 0;
+  const routingScenario = small && split > 0
+    ? { destination: small.name, savings: split, cost: currentCost - split } : null;
   const illustrative = {
     cachePair: v.requests * (1 - best.batchShare - best.routeShare) >= 2 && minimumPrefix[getProvider(best.model.id)]
       ? Math.max(0, pair.gross - pair.write) : 0,
@@ -355,7 +360,7 @@ export function calculateWorkloadCost(workload: WorkloadInput, currentModel: Mod
     ? "Current model is below tier " + requiredQuality + ". The estimate includes the required model change."
     : undefined;
   return {
-    ...best, illustrative, currentCost, optimizedCost, downgradeModel: best.model, downgradeSavings,
+    ...best, illustrative, routingScenario, currentCost, optimizedCost, downgradeModel: best.model, downgradeSavings,
     requiredQuality, qualityWarning, options,
     committedCapacity: calculateCommittedCapacity(best.standard),
     deepSeekOffPeak: calculateDeepSeekScenario(workload, best.model),

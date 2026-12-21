@@ -19,6 +19,9 @@ type Workload = {
   qualityRequirement: string;
   repeatedPrefixShare: string;
   batchProcessingShare: string;
+  cacheHitShare?: string;
+  cacheHours?: string;
+  easyRequestShare?: string;
 };
 
 const MODEL_CATALOG: Record<string, typeof MODEL_PRICING> = Object.create(null);
@@ -37,6 +40,9 @@ const empty = (id: number): Workload => ({
   qualityRequirement: "",
   repeatedPrefixShare: "",
   batchProcessingShare: "",
+  cacheHitShare: "",
+  cacheHours: "",
+  easyRequestShare: "",
 });
 
 const whole = (v: string, min: number) =>
@@ -70,6 +76,7 @@ export default function Home() {
             const item = empty(index + 1);
             for (const key of Object.keys(item) as (keyof Workload)[]) {
               if (key === "id" || row[key] === undefined) continue;
+              if (["cacheHitShare", "cacheHours", "easyRequestShare"].includes(key) && row.assumptionsVersion !== 1) continue;
               if (typeof row[key] !== "string") throw new Error();
               item[key] = row[key];
             }
@@ -78,7 +85,7 @@ export default function Home() {
           });
           if (restored.length) setWorkloads(restored);
           const backup = "llm-workloads-before-nine-fields";
-          if (rows.some(row => "easyRequestShare" in row || "cacheHitShare" in row || "cacheHours" in row)
+          if (rows.some(row => row.assumptionsVersion !== 1 && ("easyRequestShare" in row || "cacheHitShare" in row || "cacheHours" in row))
               && localStorage.getItem(backup) === null) {
             localStorage.setItem(backup, saved);
           }
@@ -94,7 +101,7 @@ export default function Home() {
   useEffect(() => {
     if (loaded) {
       try {
-        localStorage.setItem("llm-workloads", JSON.stringify(workloads));
+        localStorage.setItem("llm-workloads", JSON.stringify(workloads.map(w => ({ ...w, assumptionsVersion: 1 }))));
       } catch {
         console.error("Unable to save workloads.");
       }
@@ -109,6 +116,7 @@ export default function Home() {
               ...w,
               [key]: value,
               ...(key === "provider" ? { model: "" } : {}),
+              ...(key === "provider" || key === "model" ? { cacheHitShare: "", cacheHours: "", easyRequestShare: "" } : {}),
             }
           : w,
       ),
@@ -470,6 +478,36 @@ export default function Home() {
                 </p>
               </div>
 
+              <details className="col-span-full mt-5 min-w-0 rounded-lg border border-slate-300 bg-white p-4 text-sm leading-relaxed text-slate-700">
+                <summary className="cursor-pointer font-semibold text-blue-800">
+                  Monthly caching and routing assumptions (optional)
+                  {(w.cacheHitShare || w.easyRequestShare || w.cacheHours) && (
+                    <span className="block font-normal text-slate-700">
+                      {w.cacheHitShare || "0"}% hits · {w.easyRequestShare || "0"}% easy
+                      {w.provider === "google-gemini" && ` · ${w.cacheHours || "0"} storage hours`}
+                    </span>
+                  )}
+                </summary>
+                <p className="mt-3">Blank means zero. Use observed traffic or test a scenario. We assume equal average token counts across request groups.</p>
+                <div className="grid gap-x-5 sm:grid-cols-2">
+                  <div>
+                    {field(w, "cacheHitShare", "Cache hits (%)", "0", "number")}
+                    <p className="mt-1">Of requests left after batch and routing, how many reuse the repeated prefix above? Allow for expiry. We reserve at least one cold miss and deduct applicable write premiums.</p>
+                  </div>
+                  <div>
+                    {field(w, "easyRequestShare", "Easy requests (% of all requests)", "0", "number")}
+                    <p className="mt-1">Use the fraction of routine requests you have validated on a smaller model. Exclude batch traffic. Together they cannot exceed 100%.</p>
+                    {pct(w.easyRequestShare || "0") && <p className="mt-1 font-semibold">
+                      {Number((100 - Number(w.easyRequestShare || 0)).toFixed(6))}% stay on the original model in the routing comparison, including any batch traffic.
+                    </p>}
+                  </div>
+                  {w.provider === "google-gemini" && <div>
+                    {field(w, "cacheHours", "Gemini cache storage (hours/month)", "0", "number")}
+                    <p className="mt-1">Enter whole hours for one stored prefix. Zero models implicit caching. Carbon uses implicit caching only.</p>
+                  </div>}
+                </div>
+                <p className="mt-3">Only eligible models and prefixes qualify. Routing requires a tier 1 destination that meets both quality floors. A full switch may save more.</p>
+              </details>
             </div>
           ))}
 

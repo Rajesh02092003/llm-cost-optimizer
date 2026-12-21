@@ -179,8 +179,8 @@
 
 **Stuck on:**
 
-- MVP 5 application integration is still pending, including connecting lead capture, server-side persistence, and report email delivery.
-- MVP 6 public shareable report URLs and rich link previews are not yet implemented.
+- MVP 5 had the form, database migration, storage and email helpers. The lead API still needed integration and live delivery verification.
+- The public report page and retrieval helper existed. Sharing controls, public data filtering and the dynamic preview route still needed completion.
 - Final end-to-end application verification and deployment checks remain pending.
 
 **Tomorrow:**
@@ -190,3 +190,30 @@
 - Review and implement feasible bonus features.
 - Complete final testing, security checks, and documentation.
 - Verify all mandatory assignment deliverables and submit the project before the deadline.
+
+## Day 7 — 2026-12-21
+
+**Hours worked:** Pending author confirmation
+
+**Shipped today:**
+
+- Committed reporting, pricing corrections, the TokenTuner interface, CSV import, comparison and alert infrastructure, tests and assignment documentation (120ad33).
+- Fixed the Redis utility lint errors (321aca2) and generated Next.js route types before CI type-checking (2dad166). GitHub Actions passed 189 tests on that commit.
+- Recorded a captioned walkthrough on the deployed app. The example estimated a drop from $2,800 to $595 per month. No email was submitted.
+- Measured the production homepage with Lighthouse. Mobile scored 97/100/100 and desktop 100/100/100 for performance, accessibility and best practices. Linked the app, demo and evidence in README and TESTS.
+- Documented one discovery conversation, withholding identifying details and quotes from publication. Removed the duplicate test script in package.json. The 189-test suite, lint, TypeScript and Git whitespace checks passed after that correction.
+- Added optional monthly caching and routing assumptions and a separate comparison against the original model. Bounded streamed request sizes and aligned trusted IP checks. The expanded local suite passed 195 tests and the production build passed.
+
+**Learned:**
+
+- A local build can hide a missing type-generation step on a fresh CI runner.
+- Aggregate savings alone do not explain the cost of an individual model message or tool call.
+
+**Stuck on:**
+
+- The customer evidence is incomplete. The exact early intake failure transcript is unavailable. The demo does not verify live AI, saving, delivery or sharing.
+- The brief does not specify an easy-request fraction. Assume zero until a user provides one, keep batch and easy traffic disjoint and never add a routing-only comparison to a full switch. DeepSeek has two distinct priced endpoints.
+
+**Tomorrow:**
+
+- Complete customer discovery and check the final public links, deployment and live integrations before submission.

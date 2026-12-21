@@ -1,19 +1,21 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "./route";
+vi.mock("server-only", () => ({}));
 
 vi.mock("@/lib/intake-schema", () => import("../../../lib/intake-schema"));
 vi.mock("@/lib/intake-prompt", () => import("../../../lib/intake-prompt"));
 
 const description = "We use OpenAI for 10000 customer support requests per month.";
 const request = () => POST(new NextRequest("http://localhost/api/intake", {
-  method: "POST", body: JSON.stringify({ description }),
+  method: "POST", headers: { "x-real-ip": "192.0.2.1" }, body: JSON.stringify({ description }),
 }));
 const reserve = vi.hoisted(() => vi.fn());
 vi.mock("@upstash/redis", () => ({ Redis: class { eval = reserve; } }));
 const send = vi.fn();
 
 beforeEach(() => {
+  vi.stubEnv("VERCEL", "");
   vi.stubEnv("GROQ_API_KEY", "test-only");
   vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://example.invalid");
   vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "test-only");
@@ -189,6 +191,24 @@ it.each(["not JSON", "null", "{}"])("rejects malformed provider envelope %s", as
   send.mockResolvedValue(new Response(body));
   expect((await request()).status).toBe(502);
   expect(reserve).toHaveBeenCalledTimes(1);
+});
+
+it("refuses an untrusted forwarded address before any debit", async () => {
+  const req = new NextRequest("http://localhost/api/intake", {
+    method: "POST", headers: { "x-forwarded-for": "192.0.2.12" }, body: JSON.stringify({ description }),
+  });
+  expect((await POST(req)).status).toBe(503);
+  expect(reserve).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
+});
+
+it("bounds the entire streamed body before AI admission", async () => {
+  const req = new NextRequest("http://localhost/api/intake", {
+    method: "POST", headers: { "x-real-ip": "192.0.2.1" },
+    body: JSON.stringify({ description, extra: "a".repeat(32768) }),
+  });
+  expect((await POST(req)).status).toBe(413);
+  expect(reserve).not.toHaveBeenCalled();
 });
 
 it("rejects oversized input before admission", async () => {

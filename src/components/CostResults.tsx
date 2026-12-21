@@ -253,9 +253,13 @@ export function ReportSummary({ report, live = false }: { report: Report; live?:
             </p>
 
             <p className="mt-2 text-[0.975rem] leading-relaxed text-slate-700">
-              No measured hits or verified easy traffic, so neither adds to monthly savings.
-              {calc.illustrative.cachePair > 0 && ` One matching reuse after one cold write could save $${calc.illustrative.cachePair.toFixed(6)} per pair at standard rates, assuming eligible caching without storage fees.`}
-              {calc.illustrative.routeOne > 0 && ` Moving one eligible non-batch request from the original model to the smallest tier would save $${calc.illustrative.routeOne.toFixed(6)} before any model change.`}
+              Assumed cache hits {percent(Number(workload.cacheHitShare || 0) / 100)} on the remaining traffic.
+              {" "}Only the chosen allocation above counts toward monthly savings.
+              {!Number(workload.cacheHitShare) && calc.illustrative.cachePair > 0 && ` One matching reuse after one cold write could save $${calc.illustrative.cachePair.toFixed(6)} per pair at standard rates, assuming eligible caching without storage fees.`}
+              {Number(workload.easyRequestShare) > 0 && (calc.routingScenario
+                ? ` Routing alone at list prices: send ${workload.easyRequestShare}% to ${calc.routingScenario.destination} and keep the rest on ${current.name}. Estimated cost ${money(calc.routingScenario.cost)}/month, saving ${money(calc.routingScenario.savings)}/month. Do not add this comparison to the total.`
+                : " No cheaper tier 1 split meets the quality and token limits for this workload.")}
+              {!Number(workload.easyRequestShare) && calc.illustrative.routeOne > 0 && ` Moving one eligible non-batch request from the original model to the smallest tier would save $${calc.illustrative.routeOne.toFixed(6)} before any model change.`}
             </p>
 
             <h5 className="mt-5 font-bold text-slate-900">
@@ -333,6 +337,10 @@ export function ReportSummary({ report, live = false }: { report: Report; live?:
 
         <p className="mt-2 text-[0.975rem] leading-relaxed text-slate-700">
           This scenario is excluded from headline savings.
+          {" "}Compared with the optimized plan, it costs{" "}
+          {optimizedTotal === listCommitment.committedCapacityCost ? "the same" :
+            money(Math.abs(optimizedTotal - listCommitment.committedCapacityCost)) +
+            (optimizedTotal > listCommitment.committedCapacityCost ? " less per month" : " more per month")}.
         </p>
       </div>
 

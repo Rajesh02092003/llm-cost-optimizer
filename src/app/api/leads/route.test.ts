@@ -40,6 +40,18 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
+it("recomputes and saves monthly assumptions and rejects impossible shares", async () => {
+  const row = { ...input.workloads[0], inputTokens: "10000", outputTokens: "0",
+    repeatedPrefixShare: "100", cacheHitShare: "90", easyRequestShare: "15", cacheHours: "0" };
+  expect((await post({ ...input, workloads: [{ ...row, cacheHitShare: "101" }] })).status).toBe(400);
+  expect(db).not.toHaveBeenCalled();
+  expect((await post({ ...input, workloads: [row] })).status).toBe(201);
+  const saved = db.mock.calls[0][1].body.p_report;
+  expect(saved.workloads).toEqual([row]);
+  expect(saved.optimized_monthly_cost).toBeCloseTo(34);
+  expect(saved.results.results[0].calc.cachingSavings).toBeCloseTo(166);
+});
+
 it("reports invalid signing configuration before consuming quota or starting a save", async () => {
   vi.stubEnv("REPORT_SIGNING_SECRET", "too-short");
   const log = vi.spyOn(console, "error").mockImplementation(() => {});

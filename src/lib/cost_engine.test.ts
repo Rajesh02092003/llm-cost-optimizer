@@ -26,6 +26,22 @@ const workload = {
 };
 
 describe("Cost Engine", () => {
+  it("separates a monthly split from the winning full switch", () => {
+    const result = calculateWorkloadCost({ ...workload, taskType: "classification",
+      qualityRequirement: "cheapest-that-works", easyRequestShare: "25" }, MODEL_PRICING[0]);
+    // List cost $280, smallest $3.50. Split uses a quarter of the difference.
+    expect(result.routingScenario).toEqual({ destination: "GPT-6 Luna", savings: 69.125, cost: 210.875 });
+    expect(result.routingSavings).toBe(0);
+    expect(result.optimizedCost).toBeCloseTo(3.15);
+    expect(calculateWorkloadCost({ ...workload, easyRequestShare: "25" }, MODEL_PRICING[0]).routingScenario).toBeNull();
+  });
+
+  it("treats cleared assumptions as zero and rejects overlapping traffic", () => {
+    const cleared = { ...workload, cacheHitShare: "", easyRequestShare: "", cacheHours: "" };
+    expect(calculateWorkloadCost(cleared, MODEL_PRICING[0])).toEqual(calculateWorkloadCost(workload, MODEL_PRICING[0]));
+    expect(() => calculateWorkloadCost({ ...cleared, easyRequestShare: "81" }, MODEL_PRICING[0])).toThrow(/cannot exceed/);
+  });
+
   it("calculates monthly cost", () => {
     const model = MODEL_PRICING.find(
       (m) => m.id === "gpt-6.3-astra",

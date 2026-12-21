@@ -4,11 +4,13 @@
 
 TokenTuner helps engineers and founders compare recurring text workloads across six LLM providers. Set a quality requirement and see estimated savings before entering an email. Meterline is the fictional capacity and routing business in the Credex assignment.
 
-**Live URL** — pending authorized deployment. **Demo video** — pending recording and upload.
+[Repository](https://github.com/Rajesh02092003/llm-cost-optimizer) · [Open TokenTuner](https://token-tuner-app.vercel.app/) · [Watch the captioned demo (54 seconds, MP4)](docs/tokentuner-demo.mp4) · [Production Lighthouse results](TESTS.md#production-lighthouse)
 
 ## Estimate limitations
 
-The catalog covers six providers with 19 selected models. DeepSeek has two distinct priced endpoints. Our Google catalog lists Gemini 4 Carbon as the flagship reasoning model and Gemini 3.8 Flash as the flagship Flash option. Gemini 3.6 Flash remains available for compatibility. See [model coverage](MODEL_TIERS.md). Qwen is priced at [standard Groq rates](PRICING_SOURCES.md) without a batch discount. The nine-field form measures neither cache hit rates nor easy-request volume. The headline estimate credits zero for those two levers and shows separate illustrations where feasible.
+The catalog covers six providers with 19 selected models. DeepSeek has two distinct priced endpoints. Our Google catalog lists Gemini 4 Carbon as the flagship reasoning model and Gemini 3.8 Flash as the flagship Flash option. Gemini 3.6 Flash remains available for compatibility. See [model coverage](MODEL_TIERS.md). Qwen is priced at [standard Groq rates](PRICING_SOURCES.md) without a batch discount. The nine required fields are enough for a baseline. Expand **Monthly caching and routing assumptions** to test a prefix hit rate, eligible easy traffic and, for Gemini, storage hours. Blank assumptions count as zero. AI and CSV import never infer these values.
+
+Example: if 30% can wait and an additional 20% are routine requests validated on a smaller model, enter 30% batch and 20% easy. Routing alone keeps 80% on the original model. Compare that scenario with a full model switch. Only the winning allocation contributes to the headline. Cache hits apply to the remaining traffic, subject to eligibility, cold writes and storage costs.
 
 ## Local screenshots
 
@@ -32,7 +34,7 @@ Optional public build setting: NEXT_PUBLIC_METERLINE_BOOKING_URL. Supply only an
 1. Use the names in `.env.example` in local and deployment secrets. Never use a public prefix or commit local values. Set Supabase and Upstash credentials, the Groq key, RESEND_API_KEY and EMAIL_FROM. A Resend testing sender restricts recipients. Verify a sending domain before general use.
 2. Set APP_BASE_URL to the exact HTTPS site origin without credentials, a path, query or fragment. Local development also accepts http://localhost:3000. Local links cannot be opened by external recipients or crawlers.
 3. Generate REPORT_SIGNING_SECRET from at least 32 random bytes encoded as hex. Keep it stable across instances and deployments. Changing it invalidates existing links. Do not use the database or provider keys.
-4. Confirm the existing tables, RLS and privileged save_lead_and_report RPC are installed. Do not rerun the deployed migration. The backend needs read/insert access and report email status update access. Keep anonymous access disabled.
+4. For a new database follow the [fresh Supabase setup](ARCHITECTURE.md#fresh-supabase-setup). Confirm the existing tables, RLS and privileged save_lead_and_report RPC are installed. Do not rerun the deployed migration. The backend needs read/insert access and report email status update access. Keep anonymous access disabled.
 5. Route traffic through a trusted proxy that overwrites the IP header. Serve /reports/* publicly without login or preview protection. Redact report paths, query strings and contact bodies in infrastructure logs.
 
 ## Saving and sharing a report
@@ -72,10 +74,10 @@ The low-savings signup records interest only. It never authorizes a report rerun
 
 ## Embed and launch
 
-Place this script within the article body, replacing the placeholder with the approved deployed origin.
+Place this script within the article body after checking the deployed widget URL.
 
 ```html
-<script defer src="https://YOUR-DEPLOYED-HOST/widget.js"></script>
+<script defer src="https://token-tuner-app.vercel.app/widget.js"></script>
 ```
 
 Allow the script origin and embedded styles in the publisher’s security policy. Test the slider and outbound link in staging. The isolated widget multiplies a reader-selected spend by a hypothetical reduction. It never reads the page's forms, calls providers or sends data. Check the publisher's script and inline style policy before installing. [Launch draft](LAUNCH_POST.md) is unpublished.
@@ -90,8 +92,8 @@ Allow the script origin and embedded styles in the publisher’s security policy
 
 ## Vercel release runbook
 
-1. Run `npm test`, `npx tsc --noEmit --incremental false`, `npm run lint` and `npm run build`. Confirm the main-branch CI check after an authorized push.
+1. Run `npm test`, `npx next typegen`, `npx tsc --noEmit --incremental false`, `npm run lint` and `npm run build`. Confirm the main-branch CI check after an authorized push.
 2. After approval import the repository as Next.js at the root, select Node 24, use npm ci and the default Next build and output. Use Node functions for crypto, Redis, Supabase and OG. Allow enough function time for the 20-second inference timeout plus admission and for the sequential save and mail operations.
 3. Configure the server names above in the intended environment. Use a dedicated Groq credential and shared durable, non-evicting Redis. Keep preview credentials isolated. Configure the canonical production origin before building. Only the optional scheduling URL is public.
 4. Verify sender authentication, database RPC privileges and trusted Vercel IP forwarding. Keep admin credentials out of browser bundles. Allow external access to the estimator, widget, report and image routes without authentication.
-5. After authorized deployment follow [TESTS.md](TESTS.md) using synthetic data. Check public link previews, failure recovery, price sources and real mobile Lighthouse thresholds of 85 performance, 90 accessibility and 90 best practices. Add actual live and video links above only after confirming them.
+5. After each deployment follow [TESTS.md](TESTS.md) using synthetic data. Check public link previews, failure recovery, price sources and real mobile Lighthouse thresholds of 85 performance, 90 accessibility and 90 best practices.

@@ -8,7 +8,7 @@ Compare models, batch pricing and caching across six providers. Set a quality fl
 
 ## Social proof placement — mock only
 
-Reserved for a permissioned engineering team case study showing a baseline invoice, rollout and measured savings. No customer endorsements have been collected.
+**Fictional example, not an endorsement.** A support team compares its chat model with a lower-cost alternative and identifies which requests can run overnight. The team tests answer quality before deciding whether to switch. No customer endorsements have been collected.
 
 ## FAQ
 

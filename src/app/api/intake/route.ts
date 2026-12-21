@@ -1,4 +1,6 @@
 import { LIMIT_SCRIPT } from "../../../lib/ai-admission";
+import { clientAddress } from "../../../lib/lead-rate-limit";
+import { readBoundedJson } from "../../../lib/bounded-json";
 
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
@@ -28,7 +30,8 @@ export async function POST(request: NextRequest) {
     let body: unknown;
 
     try {
-      body = await request.json();
+      body = await readBoundedJson(request, 32 * 1024);
+      if (body === undefined) return NextResponse.json({ error: "Input exceeds 32 KiB." }, { status: 413 });
     } catch {
       return NextResponse.json(
         { error: "Invalid JSON request body." },
@@ -72,8 +75,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const forwardedFor = request.headers.get("x-forwarded-for");
-      const ip = forwardedFor?.split(",")[0]?.trim() || "unknown";
+      const ip = clientAddress(request.headers);
 
       const ipHash = createHash("sha256")
         .update(ip)

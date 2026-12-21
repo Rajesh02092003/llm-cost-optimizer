@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST } from "./route";
+vi.mock("server-only", () => ({}));
 
 const store = vi.hoisted(() => vi.fn());
 vi.mock("@upstash/redis", () => ({ Redis: class { eval = store; } }));
@@ -7,12 +8,13 @@ const email = "Test@example.com";
 const models = ["deepseek-flash", "gpt-6-luna"];
 function submit(data: unknown = { email, models }, site = "same-origin") {
   return POST(new Request("http://localhost/api/price-drop", {
-    method: "POST", headers: {"Content-Type": "application/json", "Sec-Fetch-Site": site},
+    method: "POST", headers: {"Content-Type": "application/json", "Sec-Fetch-Site": site, "x-real-ip": "192.0.2.1"},
     body: JSON.stringify(data),
   }));
 }
 
 beforeEach(() => {
+  vi.stubEnv("VERCEL", "");
   vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://example.invalid");
   vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "test-only");
   store.mockReset();
@@ -56,4 +58,9 @@ it("does not confirm unconfigured or failed storage", async () => {
 it("enforces signup rate limits", async () => {
   store.mockResolvedValue(-1);
   expect((await submit()).status).toBe(429);
+});
+
+it("rejects oversized signup bodies without a length header", async () => {
+  expect((await submit({ email, models, extra: "a".repeat(4096) })).status).toBe(413);
+  expect(store).not.toHaveBeenCalled();
 });

@@ -26,6 +26,8 @@ export default function LeadCaptureForm({ workloads }: { workloads: WorkloadInpu
         inputTokens: w.inputTokens, outputTokens: w.outputTokens, taskType: w.taskType,
         qualityRequirement: w.qualityRequirement, repeatedPrefixShare: w.repeatedPrefixShare,
         batchProcessingShare: w.batchProcessingShare,
+        cacheHitShare: w.cacheHitShare || undefined, cacheHours: w.cacheHours || undefined,
+        easyRequestShare: w.easyRequestShare || undefined,
       })),
     };
     setBusy(true);

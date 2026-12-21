@@ -1,14 +1,55 @@
 # Meterline architecture · MVP 1–6
 
+## Fresh Supabase setup
+
+Use an empty Supabase project with PostgreSQL UUID generation, the standard Supabase API roles and the public schema exposed to PostgREST. The tracked [RPC migration](supabase/migrations/20261220000100_save_lead_and_report.sql) expects two existing tables. For a **new project only**, run the following baseline once as the database owner before applying that migration. Existing installations should compare columns, grants and RLS in the dashboard and skip the baseline. It intentionally fails on existing tables.
+
+```sql
+begin;
+create table public.leads (
+  id uuid primary key default gen_random_uuid(),
+  email text not null,
+  company_name text,
+  role text,
+  monthly_spend_band text,
+  created_at timestamptz not null default now()
+);
+create table public.reports (
+  id uuid primary key default gen_random_uuid(),
+  lead_id uuid references public.leads(id),
+  access_token_hash text not null unique,
+  workloads jsonb not null,
+  results jsonb not null,
+  current_monthly_cost numeric(14,4),
+  optimized_monthly_cost numeric(14,4),
+  annual_savings numeric(14,4),
+  pricing_version text not null,
+  email_status text not null default 'pending'
+    check (email_status in ('pending', 'sent', 'failed')),
+  email_provider_id text,
+  idempotency_key text unique,
+  created_at timestamptz not null default now()
+);
+alter table public.leads enable row level security;
+alter table public.reports enable row level security;
+revoke all on public.leads, public.reports from public, anon, authenticated;
+grant usage on schema public to service_role;
+grant select, insert on public.leads, public.reports to service_role;
+grant update (email_status, email_provider_id) on public.reports to service_role;
+commit;
+```
+
+Apply the RPC migration once. Verify the function uses invoker privileges, only the server role can call it among API roles, both tables have RLS with no public policies, and the server role bypasses RLS. Configure the project URL and server secret as described in [README](README.md#server-setup). In isolated staging, verify one atomic save, same-key retry, conflicting retry, report retrieval and email status update before using customer data. The baseline is a setup recipe based on the existing schema and has not been executed in a fresh instance.
+
 ## Saving and sharing
 
 The lead route validates the trusted origin and signing configuration before Redis admission. Invalid signing configuration stops before any save. After admission, the server calls `rpc/save_lead_and_report` through the server-only database helper. The RPC locks by submission key, checks the existing lead and snapshot on replay, and inserts both rows in one transaction for a new submission. A conflict returns 409. A missing or malformed receipt does not establish rollback. The route returns SAVE_UNCONFIRMED and skips email until a retry confirms persistence.
 
 The API returns the report URL after confirmed persistence even if the mail claim, send or status update fails. On replay the mail worker rechecks the stored status under the Redis claim, skips sent records and transitions failed to pending conditionally. A lost status update after Resend acceptance can leave the UI unconfirmed. Retrying uses the same provider key and report URL. Database identifiers, provider receipts and contact data are excluded from the API success response.
 
-The optional form validates nine workload fields and contact data with Zod. POST /api/leads checks origin and streams at most 64 KiB. It accepts 1–50 rows, up to 100 characters per workload field, email up to 254, company up to 120, role up to 100 and an optional preset spend band. Server calculation uses the same engine as the live estimate. Neither client totals nor UI row IDs are accepted.
+The optional form validates nine required workload fields, optional scenario inputs and contact data with Zod. POST /api/leads checks origin and streams at most 64 KiB. It accepts 1–50 rows, up to 100 characters per workload field, email up to 254, company up to 120, role up to 100 and an optional preset spend band. Server calculation uses the same engine as the live estimate. Neither client totals nor UI row IDs are accepted.
 
-Upstash permits five attempts per IP and three per recipient in separate one-hour windows. The IP check precedes validation, so changing email cannot bypass an exhausted network quota. A 429 identifies IP_LIMIT or RECIPIENT_LIMIT. Redis errors and missing trusted addresses return 503. Vercel uses x-vercel-forwarded-for and other ingress must overwrite x-real-ip. Direct localhost development uses one fixed loopback bucket and ignores forwarded headers. Intake and price-drop routes require a sanitized x-forwarded-for chain. Saving never spends Groq budget. AI intake returns 429 before inference when the next reservation would exceed $5, resets at UTC midnight and leaves manual entry available.
+Upstash permits five attempts per IP and three per recipient in separate one-hour windows. The IP check precedes validation, so changing email cannot bypass an exhausted network quota. A 429 identifies IP_LIMIT or RECIPIENT_LIMIT. Redis errors and missing trusted addresses return 503. Vercel uses x-vercel-forwarded-for and other ingress must overwrite x-real-ip. Direct localhost development uses one fixed loopback bucket and ignores forwarded headers. Intake, spot-check, price-drop and lead routes use the same trusted address helper. Block direct access to the origin behind a proxy. The JSON readers count bytes even without a length header (32 KiB intake, 4 KiB price-drop and spot-check, 64 KiB leads). Saving never spends Groq budget. AI intake returns 429 before inference when the next reservation would exceed $5, resets at UTC midnight and leaves manual entry available.
 
 The server calls the privileged transactional RPC with a stable submission UUID, snapshot and SHA-256 digest of a deterministic HMAC link token. Matching retries reuse the record. Changed snapshots, including price changes, may produce a conflict. The UUID lasts for unchanged data in the mounted form. Reloading and resubmitting starts a new request.
 
@@ -24,7 +65,7 @@ Browser → manual form ──────────────────�
                          → Upstash admission check   │
                          → Groq JSON → Zod → review ─┘
                                      ↓
-                       nine-field workload lines ↔ localStorage
+                       workloads and optional assumptions ↔ localStorage
                                      ↓
                    validate → TypeScript engine → React results
 ```
@@ -33,9 +74,11 @@ Browser → manual form ──────────────────�
 
 Next.js App Router keeps Groq and Redis credentials on the server while React updates local estimates without another network round trip. TypeScript shares pricing and model types across validation and results. Tailwind keeps the responsive layout within the existing stack. Zod checks untrusted structured output. Vitest exercises the deterministic engine and mocked route.
 
-The manual and AI paths converge on exactly nine fields. Missing values require review. Migration preserves the original pre-nine-field rows under llm-workloads-before-nine-fields before writing normalized rows to llm-workloads. The backup is local and ignored for estimates. Missing or unreadable storage leaves manual use available.
+Manual, AI and CSV entry converge on nine required fields. Only the visitor can set optional cache-hit percentage, Gemini storage hours and easy-request percentage. The local assumptionsVersion marker prevents silently reactivating stale estimates. Changing provider or model clears those assumptions. Missing values require review. Migration preserves the original pre-nine-field rows under llm-workloads-before-nine-fields before writing normalized rows to llm-workloads. The backup is local and ignored for estimates. Missing or unreadable storage leaves manual use available.
 
-Published list prices and known limits drive the same-provider search described in PRICING_SOURCES.md. The selected configuration supplies both recommendation and cost. No model call is made to rank options. The nine fields cannot establish actual cache hits, storage duration or easy traffic. Headline savings assign zero to those unknowns. The separate unit examples use one reuse after one cold write and one eligible non-batch request on the original model. They are independent comparisons, never added to the waterfall. The 20% commitment applies only to recommended list prices.
+Published list prices and known limits drive the same-provider search described in PRICING_SOURCES.md. The selected configuration supplies both recommendation and cost. No model call is made to rank options. Without additional inputs the engine assigns zero to unknown hits, storage hours and easy traffic. For a monthly split, use the fraction already validated on the smallest eligible tier, disjoint from batch traffic. The remainder stays on the current model in this comparison. Cache hits apply only to the residual allocation and write costs include at least one miss. The selected plan can decline a discount. A routing-only estimate at list rates is presented separately even when a full switch wins. The separate unit examples use one reuse after one cold write and one eligible non-batch request on the original model. They are independent comparisons, never added to the waterfall. The 20% commitment applies only to recommended list prices.
+
+The application uses TypeScript. The embed is standalone browser JavaScript so publishers need no bundler. The manual Redis diagnostic is CommonJS for direct Node execution outside Next.js. It writes temporary keys and is excluded from automated runs.
 
 ## Latency and spend
 

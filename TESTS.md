@@ -23,7 +23,7 @@ The following tests were performed manually during development.
 
 ## 2. Automated tests
 
-Run `npm test` for the Vitest suite. Run `npm run lint`, `npx tsc --noEmit` and `npm run build` before release.
+Run `npm test` for the Vitest suite. Run `npm run lint`, `npx next typegen`, `npx tsc --noEmit` and `npm run build` before release.
 
 - `src/lib/cost_engine.test.ts` checks exact costs, rates, prompt thresholds, quality, catalog mapping, input validation, shares and reconciliation.
 - `src/lib/intake-schema.test.ts` checks structured response validation.
@@ -47,11 +47,11 @@ Live provider extraction, production rate limits and budget enforcement, cross-b
 
 In src/lib/cost_engine.test.ts, the verified feasibility group checks the 300-token OpenAI case, four provider cache floors, cold misses, write premiums, explicit storage, unknown hits, tier-2 blocking, tier-1 split, Mistral ranking, optional batch monotonicity, disjoint allocation, Qwen output, combined context, below-floor pricing, signed totals, annual and commitment separation, unsafe values and promotion cutoff. Run npm test -- --reporter=verbose for each expanded parameter case.
 
-For internal engine tests only, reproduce with 10,000 monthly requests, 10,000 input, zero output, chat, good enough, full repeated prefix and no routing. On Mistral Large 4, zero batch and confirmed 99% hits give $7.63 versus Small at $15. On Astra with 90% hits, both zero and full batch eligibility give Sol at $34. Clearing hit estimates gives $200 and $100 respectively.
+To reproduce in the workload form or engine tests, start with 10,000 monthly requests, 10,000 input, zero output, chat, good enough, full repeated prefix and no routing. On Mistral Large 4, zero batch and confirmed 99% hits give $7.63 versus Small at $15. On Astra with 90% hits, both zero and full batch eligibility give Sol at $34. Clearing hit estimates gives $200 and $100 respectively.
 
 The final three engine tests cover aggregate annual cent overflow, Mistral replacement context, and refusing unknown cache floors on a different model.
 
-Nine-field checks: route tests assert exact structured keys, reject a tenth field, and check IP denial, daily budget denial and malformed admission responses. Engine tests check uncredited pair and single-route comparisons and 20% list-only commitment. Browser checks count nine inputs/selects per row and nine AI draft controls, then verify legacy backup, editing, totals and thresholds.
+Nine-field checks: route tests assert exact structured keys, reject a tenth field, and check IP denial, daily budget denial and malformed admission responses. Engine tests check uncredited pair and single-route comparisons and 20% list-only commitment. Historical browser checks counted nine core inputs/selects per row and nine AI draft controls, then verified legacy backup, editing, totals and thresholds.
 
 ## Six-item verification · 2026-12-20
 
@@ -71,7 +71,7 @@ Run npm test, node_modules/.bin/tsc.cmd --noEmit --incremental false, npm run li
 
 ## MVP 5 and 6 automated coverage
 
-Run `npm test`, `npx tsc --noEmit --incremental false`, `npm run lint` and `npm run build`. The offline suite passed 189 tests in ten files on 21 December 2026. This includes 12 price-alert cases, 12 report flow cases and 19 CSV cases with synthetic data. Native provider-console CSV compatibility remains unverified.
+Run `npm test`, `npx next typegen`, `npx tsc --noEmit --incremental false`, `npm run lint` and `npm run build`. The earlier [CI run](https://github.com/Rajesh02092003/llm-cost-optimizer/actions/runs/50761485886) passed 189 tests. The local suite with the monthly assumptions and request checks passed 195 tests in ten files. This includes 12 price-alert cases, 12 report flow cases and 19 CSV cases with synthetic data. Native provider-console CSV compatibility remains unverified.
 
 - `src/app/api/leads/route.test.ts` exercises the real limiter and validation with mocked Redis commands, storage and email helpers. Cases include missing optional fields, request size, origin, malformed counters, IP and recipient boundaries, preflight signing failure, ambiguous RPC outcomes and retries.
 - `src/lib/report-flow.test.ts` runs the route through the actual Supabase and Resend HTTP helpers. Fetch and Redis are intercepted. It checks the RPC payload, status update filters, idempotency key, sanitized failures, invalid JSON, concurrent status changes, lost email acknowledgements, late retries, public field filtering, token tampering, metadata and real Next.js PNG encoding. The PNG signature and 1200 × 630 dimensions are checked in memory.
@@ -82,21 +82,38 @@ These tests do not execute PostgreSQL or Redis Lua, prove provider delivery, ins
 ## Manual release checklist (pending)
 
 1. Use a disposable environment with isolated counters and an approved sender. Never clear active counters to run a test. Check the link copy button and the selectable URL fallback with clipboard permission denied.
-2. On an isolated HTTPS deployment using disposable data, estimate one and multiple workloads. Confirm the form appears only after results and accepts email alone. Compare the stored nine fields and snapshot totals with the estimate. Confirm no UI row IDs, raw token, or lead details appear in results JSON.
+2. On an isolated HTTPS deployment using disposable data, estimate one and multiple workloads. Confirm the form appears only after results and accepts email alone. Compare the stored nine fields, optional monthly assumptions and snapshot totals with the estimate. Confirm no UI row IDs, raw token, or lead details appear in results JSON.
 3. Replay an identical submission concurrently with the same UUID. Verify one lead/report pair, one accepted send at most, one URL and no duplicate after retry. Change a field under the same key and expect 409. Check invalid inputs, over 50 rows, oversized and cross-origin requests.
 4. Simulate Redis outage, recipient attempt four and IP attempt six using isolated test counters. Verify blocked requests produce no writes. Exercise database failure, restricted sender, timeout and accepted receipt with mocks. Confirm email failure retains a working link. Use only an approved recipient for a separately authorized real send.
 5. Open the link signed out on mobile and desktop. Compare all model, volume and cost figures. Inspect HTML, metadata, API responses and PNG for contact details, database identifiers and hashes. Check canonical and Twitter URLs, no-referrer and no-store. Confirm altered and missing tokens show not found. Fetch the /og path directly and verify PNG dimensions 1200 by 630, savings and branding.
 6. Confirm a remote crawler can reach the deployed page and image without cookies. Only submit synthetic links to external preview tools. Verify manual estimation, independent price-drop signup and AI budget fallback are unchanged.
 
-## TokenTuner local verification · 2026-12-21
+## TokenTuner verification · 2026-12-21
 
-The CSV suite covers both field layouts, quoted fields, aggregate rounding, missing counts, invalid sizes, unsupported models, malformed numbers, unsafe totals, duplicate headers and malformed quotation. Synthetic production-browser checks loaded a CSV, applied the preview, completed the four missing fields and generated an estimate. No horizontal document overflow at 320, 375, 768, 1024 and 1440 CSS pixels for landing and results. The embedded slider updated in a local smoke check. No live forms submitted. Local screenshots are under docs/screenshots. Lighthouse on loopback measured performance 92, accessibility 100 and best practices 100 on the first production build. Deployed scores remain pending.
+The CSV suite covers both field layouts, quoted fields, aggregate rounding, missing counts, invalid sizes, unsupported models, malformed numbers, unsafe totals, duplicate headers and malformed quotation. Synthetic production-browser checks loaded a CSV, applied the preview, completed the four missing fields and generated an estimate. No horizontal document overflow at 320, 375, 768, 1024 and 1440 CSS pixels for landing and results. The embedded slider updated in a local smoke check. No live forms submitted. Local screenshots are under docs/screenshots. Lighthouse on loopback measured performance 92, accessibility 100 and best practices 100 on the first production build.
 
 ### Final local pass
 
 In headless Chrome the local production build showed zero horizontal page overflow at 320, 375, 768, 1024 and 1440 CSS pixels. The synthetic CSV estimate displayed $2,800 and $595 with 100% and 21.25% bar widths. Reload restored the request count. Changing to an eligible Groq pair revealed the comparison control. The widget responded to a slider change and its section had zero horizontal overflow at all five widths.
 
 Spot-check tests use the real route, workload validation and recommendation with intercepted Redis and HTTP calls. They do not execute Lua, validate account entitlement or measure provider output quality. In an authorized staging environment, try a non-sensitive classification example on GPT-OSS 120B with cheapest that works. Confirm the recommendation is 20B, compare the labelled replies and verify both debits against an isolated budget. Never clear production counters to run this check.
+
+### Monthly assumptions in the local production build
+
+Chrome reproduced the $595 optimized example without extra assumptions. At 320, 375, 768, 1024 and 1440 px, expanded controls and results fit the viewport horizontally. A 30% batch share plus 80% easy traffic was rejected. After changing easy traffic to 20%, a reload restored that value and 90% cache hits. With 100,000 Astra classification requests (10,000 input, 500 output, 100% repeated prefix, cheapest acceptable tier), the selected plan credited $78.50 in cache savings. Routing alone saved $1,975 against list, excluded from the full switch. No AI or email request was sent.
+
+### Production Lighthouse
+
+On 2026-12-21 at 08:45 UTC, Lighthouse 13.9.1 audited the [production homepage](https://token-tuner-app.vercel.app/) in isolated headless Chrome 159. Each profile ran once using the CLI default mobile settings or the desktop preset.
+
+| Profile | Performance | Accessibility | Best Practices | Largest contentful paint | Total blocking time | Layout shift |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mobile | 97 | 100 | 100 | 1.1 s | 200 ms | 0 |
+| Desktop | 100 | 100 | 100 | 0.3 s | 20 ms | 0 |
+
+Both profiles exceeded the 85/90/90 targets. Lighthouse estimated 65 KiB of unused JavaScript on mobile and 53 KiB on desktop, plus 14 KiB of legacy JavaScript on each. It flagged render-blocking resources and request dependency chains on both profiles. Mobile maximum potential first input delay was 160 ms. These are lab observations for the initial page. Results, report delivery and keyboard navigation require separate checks.
+
+The [recorded walkthrough](docs/tokentuner-demo.mp4) used synthetic manual input on the deployed site with non-GET requests blocked. For 100,000 chats averaging 1,000 input and 500 output tokens, 0% repeated prefix and 30% batchable traffic, the displayed estimate fell from $2,800 to $595 per month. The recording stops short of submitting contact details.
 
 ### Price alerts
 
@@ -110,6 +127,8 @@ Run all with `npm test` or one file with `npm test -- path/to/file.test.ts`. The
 
 #### src/lib/cost_engine.test.ts
 
+- Cost Engine separates a monthly split from the winning full switch
+- Cost Engine treats cleared assumptions as zero and rejects overlapping traffic
 - Cost Engine calculates monthly cost
 - Cost Engine selects a model meeting quality requirement
 - Cost Engine calculates routing savings
@@ -251,6 +270,8 @@ Run all with `npm test` or one file with `npm test -- path/to/file.test.ts`. The
 
 #### src/app/api/intake/route.test.ts
 
+- refuses an untrusted forwarded address before any debit
+- bounds the entire streamed body before AI admission
 - forwards the description and preserves inferred fields in a structured result
 - rejects malformed output {
 - rejects malformed output {"workloads":[{}]}
@@ -279,6 +300,7 @@ Run all with `npm test` or one file with `npm test -- path/to/file.test.ts`. The
 
 #### src/app/api/price-drop/route.test.ts
 
+- rejects oversized signup bodies without a length header
 - deduplicates normalized email and sorted stack without leaking membership
 - validates the signup payload
 - validates the signup payload
@@ -290,6 +312,7 @@ Run all with `npm test` or one file with `npm test -- path/to/file.test.ts`. The
 
 #### src/app/api/leads/route.test.ts
 
+- recomputes and saves monthly assumptions and rejects impossible shares
 - reports invalid signing configuration before consuming quota or starting a save
 - reuses the exact RPC payload after timeout
 - reuses the exact RPC payload after missing receipt

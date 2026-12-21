@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Unpublished customer interview notes
+/CUSTOMER_CONVERSATIONS.private.md

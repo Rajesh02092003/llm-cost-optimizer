@@ -17,6 +17,9 @@ const workload = z.strictObject({
   qualityRequirement: z.enum(["must-stay-frontier", "good-enough", "cheapest-that-works"]),
   repeatedPrefixShare: field,
   batchProcessingShare: field,
+  easyRequestShare: z.string().max(100).optional(),
+  cacheHitShare: z.string().max(100).optional(),
+  cacheHours: z.string().max(100).optional(),
 });
 
 export const leadSchema = z.strictObject({

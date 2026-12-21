@@ -1,3 +1,4 @@
+import { readBoundedJson } from "../../../lib/bounded-json";
 import { admit, clientAddress } from "../../../lib/lead-rate-limit";
 import { leadSchema } from "../../../lib/lead-schema";
 import { emailSavedReport, hasReportSigningKey, reportOrigin, saveReport } from "../../../lib/lead-store";
@@ -14,32 +15,6 @@ function limited(kind: "ip" | "recipient") {
     ? "This network has reached the limit of 5 report requests per hour. Please try again later."
     : "This email address has reached the limit of 3 report requests per hour. Please try again later.";
   return reply(429, { error, code: kind === "ip" ? "IP_LIMIT" : "RECIPIENT_LIMIT" });
-}
-
-// Count streamed bytes even when Content-Length is absent.
-async function readSubmission(request: Request) {
-  const reader = request.body?.getReader();
-  if (!reader) return null;
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  let size = 0;
-  let text = "";
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > maxBytes) {
-        await reader.cancel().catch(() => undefined);
-        return "oversized" as const;
-      }
-      text += decoder.decode(value, { stream: true });
-    }
-    return leadSchema.safeParse(JSON.parse(text + decoder.decode()));
-  } catch {
-    return null;
-  } finally {
-    reader.releaseLock();
-  }
 }
 
 export async function POST(request: Request) {
@@ -65,9 +40,10 @@ export async function POST(request: Request) {
     return unavailable();
   }
 
-  const parsed = await readSubmission(request);
-  if (parsed === "oversized") return reply(413, { error: "Report exceeds the 64 KiB limit." });
-  if (!parsed?.success) {
+  const body = await readBoundedJson(request, maxBytes).catch(() => null);
+  if (body === undefined) return reply(413, { error: "Report exceeds the 64 KiB limit." });
+  const parsed = leadSchema.safeParse(body);
+  if (!parsed.success) {
     return reply(400, { error: "Check your email and report details. Save 1–50 workloads at a time." });
   }
   const input = parsed.data;

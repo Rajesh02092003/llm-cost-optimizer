@@ -1,3 +1,5 @@
+import { invalidNumber } from "./workload-numbers";
+
 export type ModelPricing = {
   id: string;
   name: string;
@@ -100,6 +102,7 @@ export function getRequiredQuality(requirement:string, taskType:string):number {
 }
 
 function validateWorkload(w:WorkloadInput) {
+  if (invalidNumber(w)) throw new Error("Check decimal counts and percentages before estimating.");
   if ([w.inputTokens, w.outputTokens, w.repeatedPrefixShare, w.batchProcessingShare].some(value => !value?.trim())) {
     throw new Error("Enter token counts and shares, using zero where appropriate.");
   }

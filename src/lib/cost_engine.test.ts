@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { invalidNumber } from "./workload-numbers";
 import {
   MODEL_PRICING,
   getProvider,
@@ -26,6 +27,23 @@ const workload = {
 };
 
 describe("Cost Engine", () => {
+  it.each([
+    ["inputTokens", "0x100"], ["outputTokens", "0b11"], ["monthlyRequests", "1e3"],
+    ["repeatedPrefixShare", "0o10"], ["batchProcessingShare", " 5 "],
+    ["cacheHitShare", "0x10"], ["easyRequestShare", "0b1"], ["cacheHours", "1.5"],
+  ])("rejects hidden or non-decimal %s before estimating", (key, value) => {
+    const row = { ...workload, [key]: value };
+    expect(invalidNumber(row, true)).toBe(key);
+    expect(() => calculateWorkloadCost(row, MODEL_PRICING[0])).toThrow();
+  });
+
+  it("allows missing draft counts only until estimation and accepts zero and decimal shares", () => {
+    const row = { ...workload, inputTokens: "", batchProcessingShare: "12.5", repeatedPrefixShare: ".5" };
+    expect(invalidNumber(row, true)).toBeUndefined();
+    expect(() => calculateWorkloadCost(row, MODEL_PRICING[0])).toThrow();
+    expect(calculateWorkloadCost({ ...row, inputTokens: "0" }, MODEL_PRICING[0]).currentCost).toBe(200);
+  });
+
   it("separates a monthly split from the winning full switch", () => {
     const result = calculateWorkloadCost({ ...workload, taskType: "classification",
       qualityRequirement: "cheapest-that-works", easyRequestShare: "25" }, MODEL_PRICING[0]);

@@ -5,6 +5,8 @@ import { leadSchema } from "../../../lib/lead-schema";
 import { readReport } from "../../../lib/lead-store";
 import { reportMetadata, savingsLabel } from "../../../lib/public-report";
 import { calculateReport } from "../../../lib/report";
+import { NextRequest } from "next/server";
+import { proxy } from "../../../proxy";
 
 const { db, send, admit, claim } = vi.hoisted(() => ({
   db: vi.fn(), send: vi.fn(), admit: vi.fn(), claim: vi.fn(),
@@ -39,6 +41,26 @@ beforeEach(() => {
   db.mockResolvedValue(receipt);
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+
+it("rejects hexadecimal AI edits before report creation", async () => {
+  const data = { ...input, workloads: [{ ...input.workloads[0], inputTokens: "0x100" }] };
+  expect(leadSchema.safeParse(data).success).toBe(false);
+  expect((await post(data)).status).toBe(400);
+  expect(db).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
+});
+
+it("returns private HTTP 404 before streaming malformed, missing or unavailable reports", async () => {
+  db.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("private failure"));
+  for (const token of ["invalid", "a".repeat(64), "b".repeat(64)]) {
+    const response = await proxy(new NextRequest(origin + "/reports/" + token));
+    expect(response?.status).toBe(404);
+    expect(response?.headers.get("cache-control")).toContain("no-store");
+    expect(response?.headers.get("x-robots-tag")).toContain("noindex");
+    expect(await response?.text()).not.toContain("private failure");
+  }
+  expect(db).toHaveBeenCalledTimes(2);
+});
 
 it("recomputes and saves monthly assumptions and rejects impossible shares", async () => {
   const row = { ...input.workloads[0], inputTokens: "10000", outputTokens: "0",

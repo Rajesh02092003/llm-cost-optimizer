@@ -3,6 +3,7 @@
 import { canonicalModelId } from "@/lib/cost_engine";
 import { labels, modelDescription } from "@/lib/workload-labels";
 import { intakeResponseSchema } from "@/lib/intake-schema";
+import { invalidNumber } from "@/lib/workload-numbers";
 import { useState } from "react";
 
 type Field = {
@@ -191,6 +192,16 @@ export default function PlainEnglishIntake({ modelCatalog, onApply }: Props) {
       batchProcessingShare: workload.batchProcessingShare.value,
     }));
 
+    for (const [index, row] of values.entries()) {
+      const key = invalidNumber(row, true);
+      if (key && key in FIELD_LABELS) {
+        const label = FIELD_LABELS[key as keyof DraftWorkload];
+        setError("Workload " + (index + 1) + ": " + label + " must be " +
+          (key.endsWith("Share") ? "a decimal percentage from 0 to 100." :
+            key === "monthlyRequests" ? "a positive whole number." : "a non-negative whole number."));
+        return;
+      }
+    }
     onApply(values);
 
     setDrafts([]);

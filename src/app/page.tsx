@@ -7,6 +7,7 @@ import CostResults from "@/components/CostResults";
 
 import { MODEL_PRICING, getProvider, canonicalModelId, calculateWorkloadCost, totals } from "@/lib/cost_engine";
 import { labels, modelDescription } from "@/lib/workload-labels";
+import { whole, pct } from "@/lib/workload-numbers";
 
 type Workload = {
   id: number;
@@ -44,15 +45,6 @@ const empty = (id: number): Workload => ({
   cacheHours: "",
   easyRequestShare: "",
 });
-
-const whole = (v: string, min: number) =>
-  v.trim() !== "" && Number.isSafeInteger(Number(v)) && Number(v) >= min;
-
-const pct = (v: string) =>
-  v.trim() !== "" &&
-  Number.isFinite(Number(v)) &&
-  Number(v) >= 0 &&
-  Number(v) <= 100;
 
 export default function Home() {
   const [workloads, setWorkloads] = useState<Workload[]>([empty(1)]);
@@ -211,6 +203,9 @@ export default function Home() {
         next.push(
           `Workload ${n}: Batch Processing Share must be between 0 and 100.`,
         );
+      }
+      if (!pct(w.cacheHitShare || "0") || !pct(w.easyRequestShare || "0") || !whole(w.cacheHours || "0", 0)) {
+        next.push("Workload " + n + ": Enter percentages from 0 to 100 and non-negative whole cache hours.");
       }
 
     });

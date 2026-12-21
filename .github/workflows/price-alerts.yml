@@ -1,0 +1,22 @@
+name: Reviewed price alerts
+on:
+  schedule:
+    - cron: "23 */4 * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency: tokentuner-price-alerts
+jobs:
+  process:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && vars.PRICE_ALERTS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Process one bounded batch
+        env:
+          ORIGIN: ${{ vars.ALERT_ORIGIN }}
+          SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          [[ "$ORIGIN" =~ ^https://[a-zA-Z0-9.-]+$ && ${#SECRET} -ge 32 ]] || exit 1
+          status=$(curl --silent --show-error --max-time 65 --output /dev/null --write-out '%{http_code}' \
+            --request POST --header "Authorization: Bearer $SECRET" "$ORIGIN/api/alerts/run")
+          test "$status" = 200

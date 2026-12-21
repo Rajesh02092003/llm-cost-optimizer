@@ -201,7 +201,7 @@ export default function PlainEnglishIntake({ modelCatalog, onApply }: Props) {
   return (
     <section className="mt-8 rounded-xl border border-blue-200 bg-blue-50 p-3 sm:p-6">
       <h2 className="text-xl font-bold text-slate-900">
-        Describe Your Workload with AI
+        Start with a description
       </h2>
 
       <p className="mt-2 text-sm text-slate-600">
@@ -212,11 +212,12 @@ export default function PlainEnglishIntake({ modelCatalog, onApply }: Props) {
       <textarea
         aria-label="Describe your workload"
         aria-describedby="description-counter"
+        aria-busy={loading}
         value={description}
         onChange={(e) => setDescription(e.target.value)}
         maxLength={4000}
-        rows={5}
-        placeholder="Example: We use GPT-OSS through Groq for customer support. We process around 10,000 requests per month, with 1,500 input tokens and 500 output tokens. 30% can wait for batch processing and 20% are simple requests suitable for a small model..."
+        rows={3}
+        placeholder="Example: Our support bot uses GPT-OSS 20B on Groq for 10,000 chats a month. Each chat averages 1,500 input and 500 output tokens. A quarter of requests can wait overnight."
         className="mt-4 w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900"
       />
 

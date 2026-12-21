@@ -1,3 +1,4 @@
+import SpotCheck from "./SpotCheck";
 import type { WorkloadInput } from "@/lib/cost_engine";
 import { calculateReport, type Report } from "@/lib/report";
 import LeadCaptureForm from "./LeadCaptureForm";
@@ -7,6 +8,18 @@ import { labels } from "@/lib/workload-labels";
 
 type Workload = WorkloadInput & { id: number };
 type Props = { workloads: Workload[] };
+
+function publicBookingLink() {
+  const value = process.env.NEXT_PUBLIC_METERLINE_BOOKING_URL;
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+const booking = publicBookingLink();
 
 const money = (n: number) =>
   n > 0 && n < 0.01 ? "<$0.01" : n < 0 && n > -0.01 ? "−<$0.01" : new Intl.NumberFormat("en-US", {
@@ -48,20 +61,20 @@ export function ReportSummary({ report, live = false }: { report: Report; live?:
         Cost Optimization Results
       </h2>
 
-      <p className="mt-2 text-sm leading-relaxed text-slate-700">
+      <p className="mt-2 text-[0.975rem] leading-relaxed text-slate-700">
         USD at standard text rates before discounts. The comparison uses average request sizes and
         the lowest estimated cost among tested same-provider configurations. Individual requests may
         cross pricing or token limits. Tiers are estimates. Annual figures use {live ? "today’s" : "the saved"} rates × 12.
       </p>
 
       {workloads.some(w => w.provider === "google-gemini") && (
-        <p className="mt-2 text-sm text-slate-700">
-          {promotion ? "Gemini 3.6 Flash uses promotional rates through December 31, 2026. Annual figures do not forecast the price change." : "Gemini 3.6 Flash uses post-promotion rates from January 1, 2027."}
-          Google routes 3.5 Flash requests to this model.
+        <p className="mt-2 text-[0.975rem] text-slate-700">
+          {promotion ? "Gemini 3.8 and 3.6 Flash use promotional rates through December 31, 2026. Annual figures do not forecast the price change." : "Gemini 3.8 and 3.6 Flash use post-promotion rates from January 1, 2027."}{" "}
+          Google routes 3.5 Flash requests to 3.6 Flash. The estimate excludes cache hits within batches.
         </p>
       )}
 
-      <div className="mt-6 grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className={`metrics mt-8 grid min-w-0 gap-5 min-[520px]:grid-cols-2 lg:grid-cols-4 ${monthlySavings < 0 ? "increase" : ""}`}>
         {[
           ["Current Monthly Spend", currentTotal],
           ["Optimized Monthly Spend", optimizedTotal],
@@ -72,7 +85,7 @@ export function ReportSummary({ report, live = false }: { report: Report; live?:
             key={String(label)}
             className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-4"
           >
-            <p className="text-sm font-semibold text-slate-700">{label}</p>
+            <p className="text-[0.975rem] font-semibold text-slate-700">{label}</p>
             <p className="mt-2 text-xl font-bold text-slate-900">
               {money(Number(value))}
             </p>
@@ -81,14 +94,17 @@ export function ReportSummary({ report, live = false }: { report: Report; live?:
       </div>
 
       {monthlySavings > 1000 && (
-        <aside className="mt-6 rounded-lg bg-blue-800 p-4 text-white">
-          <h3 className="text-lg font-bold">Explore Meterline</h3>
+        <aside className="mt-6 rounded-xl border border-blue-200 bg-blue-50 p-5 text-blue-800">
+          <h3 className="text-xl font-bold">Explore committed capacity with Meterline</h3>
           <p className="my-2">Estimated monthly savings exceed $1,000. Compare a commitment with your optimized spend.</p>
-          <a className="font-semibold underline underline-offset-4" href="#capacity">Review the Meterline capacity scenario</a>
+          <div className="flex flex-wrap items-center gap-4">
+            {booking && <a className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800" href={booking} rel="noreferrer">Book a call with Meterline</a>}
+            <a className="font-semibold underline underline-offset-4" href="#capacity">Review the Meterline capacity scenario</a>
+          </div>
         </aside>
       )}
       {(currentTotal < 50 || monthlySavings < 50) && (
-        <aside className="mt-6 rounded-lg border border-slate-300 bg-slate-50 p-4 text-sm text-slate-800">
+        <aside className="mt-6 rounded-lg border border-slate-300 bg-slate-50 p-4 text-[0.975rem] text-slate-800">
           <h3 className="font-bold">{monthlySavings < 0 ? "Meeting the quality floor increases spend" : "Limited savings at this volume"}</h3>
           <p className="my-2">{monthlySavings < 0 ? "The eligible configuration costs more than your current setup. Review quality before switching." : "Estimated monthly savings are below $50. A switch may cost more effort than it saves."}</p>
 
@@ -96,64 +112,68 @@ export function ReportSummary({ report, live = false }: { report: Report; live?:
         </aside>
       )}
 
-      <div className="mt-8 min-w-0">
-        <h3 className="text-lg font-bold text-slate-900">
-          Monthly Cost Comparison
-        </h3>
+      <div className="report-charts">
+        <div className="min-w-0">
+          <h3 className="text-xl font-bold text-slate-900">
+            Monthly Cost Comparison
+          </h3>
 
-        {[
-          ["Current", currentTotal, "bg-blue-600"],
-          ["Optimized", optimizedTotal, "bg-green-600"],
-        ].map(([label, value, color]) => (
-          <div key={String(label)} className="mt-4 min-w-0">
-            <div className="mb-1 flex flex-wrap justify-between gap-2 text-sm font-medium text-slate-800">
-              <span>{label}</span>
-              <span>{money(Number(value))}</span>
-            </div>
+          {[
+            ["Current", currentTotal, "bg-slate-600"],
+            ["Optimized", optimizedTotal, "bg-blue-600"],
+          ].map(([label, value, color]) => (
+            <div key={String(label)} className="mt-4 min-w-0">
+              <div className="mb-1 flex flex-wrap justify-between gap-2 text-[0.975rem] font-semibold text-slate-800">
+                <span>{label}</span>
+                <span>{money(Number(value))}</span>
+              </div>
 
-            <div className="h-4 overflow-hidden rounded bg-slate-200">
-              <div
-                className={`h-4 rounded ${color}`}
-                style={{
-                  width: `${(Number(value) / maxCost) * 100}%`,
-                }}
-              />
+              <div className="h-2 rounded-full bg-slate-200">
+                <div
+                  className={`h-2 rounded-full ${color}`}
+                  style={{
+                    width: `${(Number(value) / maxCost) * 100}%`,
+                  }}
+                />
+              </div>
             </div>
+          ))}
+        </div>
+
+        <div className="min-w-0">
+          <h3 className="text-xl font-bold text-slate-900">
+            Savings by Optimization Lever
+          </h3>
+
+          <p className="mt-1 text-[0.975rem] leading-relaxed text-slate-600">
+            Model change → batch → routing → caching. We price the selected model first, then
+            apply each discount to separate traffic. Negative values are added cost.
+          </p>
+
+          <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+            {Object.entries(leverTotals).map(([name, value]) => (
+              <div key={name} className="mt-3 min-w-0">
+                <div className="mb-1 flex flex-wrap justify-between gap-2 text-[0.975rem] capitalize text-slate-800">
+                  <span className="font-medium">{name}</span>
+                  <strong>{money(value)}</strong>
+                </div>
+
+                <div className="h-2 rounded-full bg-slate-200">
+                  <div
+                    className={value < 0 ? "h-2 rounded-full bg-amber-600" : "h-2 rounded-full bg-blue-600"}
+                    style={{
+                      width: `${(Math.abs(value) / maxLever) * 100}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
           </div>
-        ))}
+        </div>
       </div>
 
       <div className="mt-8 min-w-0">
-        <h3 className="text-lg font-bold text-slate-900">
-          Savings by Optimization Lever
-        </h3>
-
-        <p className="mt-1 text-sm leading-relaxed text-slate-600">
-          Model change → batch → routing → caching. We price the selected model first, then
-          apply each discount to separate traffic. Negative values are added cost.
-        </p>
-
-        {Object.entries(leverTotals).map(([name, value]) => (
-          <div key={name} className="mt-3 min-w-0">
-            <div className="mb-1 flex flex-wrap justify-between gap-2 text-sm capitalize text-slate-800">
-              <span className="font-medium">{name}</span>
-              <strong>{money(value)}</strong>
-            </div>
-
-            <div className="h-3 overflow-hidden rounded bg-slate-200">
-              <div
-                className={value < 0 ? "h-3 rounded bg-amber-600" : "h-3 rounded bg-indigo-600"}
-                style={{
-                  width: `${(Math.abs(value) / maxLever) * 100}%`,
-                }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-8 min-w-0">
-        <h3 className="text-lg font-bold text-slate-900">
+        <h3 className="text-xl font-bold text-slate-900">
           Per-Workload Breakdown
         </h3>
 
@@ -166,7 +186,7 @@ export function ReportSummary({ report, live = false }: { report: Report; live?:
               Workload {index + 1} · {labels[workload.provider]} · {labels[workload.taskType]}
             </h4>
 
-            <div className="mt-3 grid min-w-0 gap-2 text-sm text-slate-800 sm:grid-cols-2">
+            <div className="mt-3 grid min-w-0 gap-2 text-[0.975rem] text-slate-800 sm:grid-cols-2">
               <p className="break-words">
                 Current model:{" "}
                 <strong className="text-slate-900">{current.name}</strong>
@@ -205,13 +225,16 @@ export function ReportSummary({ report, live = false }: { report: Report; live?:
               <p>Caching: {money(calc.cachingSavings)}</p>
             </div>
 
+            {live && current.id !== calc.model.id && [current, calc.model].every(m =>
+              ["openai/gpt-oss-120b", "openai/gpt-oss-20b"].includes(m.id)) &&
+              <SpotCheck key={JSON.stringify(workload)} workload={workload} />}
             {calc.qualityWarning && (
-              <p className="mt-3 rounded border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900">
+              <p className="mt-3 rounded border border-amber-300 bg-amber-50 p-2 text-[0.975rem] text-amber-900">
                 {calc.qualityWarning}
               </p>
             )}
 
-            <p className="mt-3 text-sm leading-relaxed text-slate-700">
+            <p className="mt-3 text-[0.975rem] leading-relaxed text-slate-700">
               Required tier {calc.requiredQuality} of 3 based on task and preference.{" "}
               {calc.model.id === current.id
                 ? "Keep this model because no tested eligible configuration costs less."
@@ -219,7 +242,7 @@ export function ReportSummary({ report, live = false }: { report: Report; live?:
               {Number(workload.batchProcessingShare) > 0 && !calc.batchSavings && " No batch discount was applied."}
             </p>
 
-            <p className="mt-2 text-sm leading-relaxed text-slate-600">
+            <p className="mt-2 text-[0.975rem] leading-relaxed text-slate-600">
               Batch {percent(calc.batchShare)} · Routed {percent(calc.routeShare)} · Cache path {percent(calc.cacheShare)} ·
               Regular {percent(Math.max(0, 1 - calc.batchShare - calc.routeShare - calc.cacheShare))}.
               {" "}{calc.cacheWriteNote}
@@ -229,7 +252,7 @@ export function ReportSummary({ report, live = false }: { report: Report; live?:
               {workload.provider === "deepseek" && " Baseline assumes peak traffic. No separate middle-tier endpoint is listed."}
             </p>
 
-            <p className="mt-2 text-sm leading-relaxed text-slate-700">
+            <p className="mt-2 text-[0.975rem] leading-relaxed text-slate-700">
               No measured hits or verified easy traffic, so neither adds to monthly savings.
               {calc.illustrative.cachePair > 0 && ` One matching reuse after one cold write could save $${calc.illustrative.cachePair.toFixed(6)} per pair at standard rates, assuming eligible caching without storage fees.`}
               {calc.illustrative.routeOne > 0 && ` Moving one eligible non-batch request from the original model to the smallest tier would save $${calc.illustrative.routeOne.toFixed(6)} before any model change.`}
@@ -240,14 +263,14 @@ export function ReportSummary({ report, live = false }: { report: Report; live?:
             </h5>
 
             {options.length === 0 ? (
-              <p className="mt-2 text-sm text-slate-600">
+              <p className="mt-2 text-[0.975rem] text-slate-600">
                 No eligible model options found.
               </p>
             ) : (
               options.map(({ model, cost, standard }) => (
                 <div
                   key={model.id}
-                  className="mt-2 flex min-w-0 flex-wrap justify-between gap-2 rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800"
+                  className="mt-2 flex min-w-0 flex-wrap justify-between gap-2 rounded border border-slate-200 bg-slate-50 p-3 text-[0.975rem] text-slate-800"
                 >
                   <span className="min-w-0 break-words">
                     <strong className="text-slate-900">{model.name}</strong> ·{" "}
@@ -267,7 +290,7 @@ export function ReportSummary({ report, live = false }: { report: Report; live?:
             )}
 
             {calc.deepSeekOffPeak && (
-              <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800">
+              <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[0.975rem] text-slate-800">
                 <strong className="text-slate-900">
                   DeepSeek off-peak alternative (separate scenario)
                 </strong>
@@ -295,25 +318,25 @@ export function ReportSummary({ report, live = false }: { report: Report; live?:
           Committed Capacity Scenario
         </h3>
 
-        <p className="mt-2 text-sm leading-relaxed text-slate-800">
+        <p className="mt-2 text-[0.975rem] leading-relaxed text-slate-800">
           Meterline assumes 20% off the recommended models’ standard list price before any other discounts.
         </p>
 
-        <p className="mt-2 text-lg font-bold text-slate-900">
+        <p className="mt-2 text-xl font-bold text-slate-900">
           {money(listCommitment.committedCapacityCost)} / month
         </p>
 
-        <p className="text-sm font-semibold text-green-800">
+        <p className="text-[0.975rem] font-semibold text-green-800">
           Discount from list:{" "}
           {money(listCommitment.committedCapacitySavings)} / month
         </p>
 
-        <p className="mt-2 text-sm leading-relaxed text-slate-700">
+        <p className="mt-2 text-[0.975rem] leading-relaxed text-slate-700">
           This scenario is excluded from headline savings.
         </p>
       </div>
 
-      {live && <LeadCaptureForm workloads={workloads} />}
+      {live && <LeadCaptureForm key={JSON.stringify(workloads)} workloads={workloads} />}
     </section>
   );
 }

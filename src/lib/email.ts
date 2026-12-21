@@ -1,3 +1,4 @@
+import { alertsEnabled, managementToken } from "./alert-token";
 import "server-only";
 import { z } from "zod";
 
@@ -17,27 +18,24 @@ const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" 
 export async function sendReportEmail(
   input: z.input<typeof reportEmail>,
 ): Promise<{ status: "accepted"; id: string }> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.EMAIL_FROM?.trim();
-  if (!apiKey || !from || /[\r\n]/.test(from)) {
-    throw new Error("Email configuration is missing or invalid.");
-  }
-
   const parsed = reportEmail.safeParse(input);
   if (!parsed.success) throw new Error("Invalid report email details.");
   const report = parsed.data;
   const url = new URL(report.reportUrl);
-  if (url.protocol !== "https:" || url.username || url.password) {
+  const local = process.env.NODE_ENV !== "production" && url.origin === "http://localhost:3000";
+  if ((!local && url.protocol !== "https:") || url.username || url.password) {
     throw new Error("Invalid saved report URL.");
   }
   const href = url.href.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
-  const subject = "Your LLM cost optimization report";
+  const subject = "Your TokenTuner cost report by Meterline";
   const summary = [
     `Current monthly spend: ${usd.format(report.currentMonthlyCost)}`,
     `Optimized monthly spend: ${usd.format(report.optimizedMonthlyCost)}`,
     `Estimated monthly savings: ${usd.format(report.monthlySavings)}`,
   ];
-  const text = [subject, "", ...summary, "", `View your saved report: ${url.href}`].join("\n");
+  const manage = alertsEnabled() ? url.origin + "/alerts#" + managementToken(report.reportId, report.to) : "";
+  const text = [subject, "", ...summary, "", `View your saved report: ${url.href}`].join("\n") +
+    (manage ? "\n\nPrivate link to opt in or stop price alerts. Do not forward: " + manage : "");
   const html = `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
@@ -47,11 +45,25 @@ export async function sendReportEmail(
     <p>Here are the estimates from your saved workloads.</p>
     <p style="background:#f0fdfa;padding:16px;border-radius:8px;overflow-wrap:anywhere">${summary.join("<br>")}</p>
     <a href="${href}" style="display:inline-block;background:#115e59;color:#fff;padding:12px 18px;border-radius:6px;font-weight:bold;text-decoration:none">View saved report</a>
-    <p style="font-size:14px;color:#475569">Keep this link private. Anyone with the link may be able to view your report.</p>
+    <p style="font-size:14px;color:#475569">Anyone with this link can view models, volumes and costs. Share it only with intended readers.</p>
+    ${manage ? '<p>Optional price alerts · <a href="' + manage + '">Manage privately</a>. Do not forward this email.</p>' : ""}
   </div>
 </body>
 </html>`;
 
+  return deliver(report.to, subject, text, "saved-report/" + report.reportId, html);
+}
+
+export async function sendPriceAlert(to: string, event: string, text: string) {
+  return deliver(z.email().parse(to), "TokenTuner · Your estimated savings changed", text, "price-alert/" + event);
+}
+
+async function deliver(to: string, subject: string, text: string, key: string, html?: string) {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.EMAIL_FROM?.trim();
+  if (!apiKey || !from || /[\r\n]/.test(from)) {
+    throw new Error("Email configuration is missing or invalid.");
+  }
   const signal = AbortSignal.timeout(10_000);
   let response: Response;
   let result: unknown;
@@ -61,9 +73,9 @@ export async function sendReportEmail(
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
-        "Idempotency-Key": `saved-report/${report.reportId}`,
+        "Idempotency-Key": key,
       },
-      body: JSON.stringify({ from, to: [report.to], subject, html, text }),
+      body: JSON.stringify({ from, to: [to], subject, html, text }),
       cache: "no-store",
       redirect: "error",
       signal,
@@ -81,5 +93,5 @@ export async function sendReportEmail(
   }
   const receipt = z.object({ id: z.string().trim().min(1) }).safeParse(result);
   if (!receipt.success) throw new Error("Could not confirm email acceptance.");
-  return { status: "accepted", id: receipt.data.id };
+  return { status: "accepted" as const, id: receipt.data.id };
 }

@@ -118,7 +118,7 @@ GENERAL EXTRACTION RULES:
 3. Never guess an AI provider or model. Normalize an explicitly named model to its exact ID below. Leave unknown models blank.
    openai: gpt-6.3-astra, gpt-6.2-sol, gpt-6-luna
    anthropic: claude-fable-5-2, claude-sonnet-5-5, claude-haiku-5-5
-   google-gemini: gemini-3.1-pro-preview, gemini-3.6-flash, gemini-3.1-flash-lite
+   google-gemini: gemini-4-carbon, gemini-3.1-pro-preview, gemini-3.8-flash, gemini-3.6-flash, gemini-3.1-flash-lite
    mistral: mistral-large-4-0, mistral-small-2603, ministral-3b-2512
    deepseek: deepseek-v4-pro, deepseek-flash
    groq: openai/gpt-oss-120b, qwen/qwen3.8-27b, openai/gpt-oss-20b
@@ -196,3 +196,11 @@ Strict JSON schema named workload_intake. The only root property is workloads, a
 No extra keys at any level. Zod limits each value to 100 characters and requires a boolean inferred flag. Unknown values remain blank for review. The client checks model compatibility and the manual form validates numerical ranges before pricing.
 
 The earlier easy-share extraction introduced a tenth field outside the brief. Removing it keeps both entry methods consistent. Examples separate normalized explicit values from inferred ones. User text never controls prices, tier assignments or recommendations. Timeout, schema failure and budget refusal all leave manual entry available.
+
+## TokenTuner scope
+
+The unchanged system message retains the generic task description. The only user message is the supplied workload description. See [the actual strict JSON schema](src/app/api/intake/route.ts) and [the independent response validator](src/lib/intake-schema.ts). CSV parsing, cost calculations, the embed and social cards never invoke an LLM. The earlier tenth-field mismatch is the documented failed approach. No archived raw failure transcript was available.
+
+## Optional Groq spot-check
+
+The complete messages array is `[{"role":"user","content":"<trimmed user sample>"}]`. No system message, workload fields or saved report accompany it. Both models receive the same sample with low reasoning effort, hidden reasoning and a 512-token completion limit. The server checks the returned model ID and nonempty assistant text, marks length-limited replies and exposes only model name, answer and truncation flag. Free text is intentional so users can compare ordinary responses without a formatting instruction. No sample influences recommendations.

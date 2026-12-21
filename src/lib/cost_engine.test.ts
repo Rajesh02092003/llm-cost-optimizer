@@ -71,6 +71,131 @@ function estimate(id = workload.model, overrides: Partial<WorkloadInput> = {}) {
   }, lookup(id));
 }
 
+describe("Google Gemini catalog", () => {
+  const carbon = "gemini-4-carbon";
+  const pro = "gemini-3.1-pro-preview";
+  const frontier = { qualityRequirement: "must-stay-frontier", batchProcessingShare: "0" };
+
+  it("preserves the current Flash version on a tie and prices 3.8 independently", () => {
+    const flash = "gemini-3.8-flash";
+    const factor = flashPromotionActive() ? 1 : 2;
+    expect(promptRates(lookup(flash), 1000)).toMatchObject({
+      input: 0.75 * factor, output: 3.75 * factor, cachedInput: 0.075 * factor,
+      batchInput: 0.375 * factor, batchOutput: 1.875 * factor,
+    });
+    for (const id of [flash, "gemini-3.6-flash"]) {
+      const result = estimate(id, { batchProcessingShare: "100" });
+      expect(result.model.id).toBe(id);
+      expect(result.currentCost).toBeCloseTo(26.25 * factor);
+      expect(result.optimizedCost).toBeCloseTo(13.125 * factor);
+    }
+    const cached = estimate(flash, { inputTokens: "10000", outputTokens: "0", batchProcessingShare: "0",
+      repeatedPrefixShare: "100", cacheHitShare: "50", cacheHours: "10" });
+    expect(cached.storage).toBeCloseTo(0.05 * factor);
+    expect(() => estimate(flash, { inputTokens: "1048577" })).toThrow(/1048576/);
+    expect(() => estimate(flash, { outputTokens: "65537" })).toThrow(/65536/);
+  });
+
+  it.each([
+    [200000, 2, 12, 0.2, 1, 6],
+    [200001, 4, 18, 0.4, 2, 9],
+  ])("prices all Pro tokens at the correct rate for %i prompt tokens", (tokens, input, output, cachedInput, batchInput, batchOutput) => {
+    const fields = { ...frontier, monthlyRequests: "100", inputTokens: String(tokens), outputTokens: "1000" };
+    const result = estimate(pro, { ...fields, batchProcessingShare: "100" });
+    expect(result.currentCost).toBeCloseTo((tokens * input + 1000 * output) / 10000, 8);
+    const option = result.options.find(o => o.model.id === pro)!;
+    expect(option.model).toMatchObject({ input, output, cachedInput, batchInput, batchOutput });
+    expect(option.cost).toBeCloseTo((tokens * batchInput + 1000 * batchOutput) / 10000, 8);
+    const hit = estimate(pro, { ...fields, repeatedPrefixShare: "100", cacheHitShare: "50" });
+    expect(hit.options.find(o => o.model.id === pro)?.cachingSavings)
+      .toBeCloseTo(tokens * 0.5 * (input - cachedInput) / 10000, 8);
+  });
+
+  it("keeps Carbon cache hits outside the batch allocation", () => {
+    const fields = { ...frontier, monthlyRequests: "1000", inputTokens: "10000", outputTokens: "1000",
+      repeatedPrefixShare: "100", cacheHitShare: "50" };
+    const option = (batchProcessingShare: string) => estimate(carbon, { ...fields, batchProcessingShare })
+      .options.find(o => o.model.id === carbon)!;
+    // Batch: 5M × $2 + 0.5M × $10. Standard: 2.5M × $4 + 2.5M × $0.20 + 0.5M × $20.
+    expect(option("50")).toMatchObject({ standard: 60, batchShare: 0.5, cacheShare: 0.5,
+      batchSavings: 15, cachingSavings: 9.5, cost: 35.5 });
+    expect(option("100")).toMatchObject({ batchShare: 1, cacheShare: 0, cachingSavings: 0, cost: 30 });
+  });
+
+  it("prices Carbon at flat standard and batch rates while preserving Pro Preview", () => {
+    expect(lookup(carbon)).toMatchObject({ tier: "Flagship", availability: "Production", quality: 3 });
+    const r = estimate(carbon, { ...frontier, batchProcessingShare: "100" });
+    expect(r.currentCost).toBeCloseTo(140);
+    expect(r.options.find(o => o.model.id === carbon)).toMatchObject({
+      standard: 140, cost: 70, batchSavings: 70, model: { batchInput: 2, batchOutput: 10 },
+    });
+    expect(estimate(pro, frontier).currentCost).toBeCloseTo(80);
+    expect(promptRates(lookup(carbon), 200001)).toMatchObject({ input: 4, output: 20, cachedInput: 0.2 });
+    expect(promptRates(lookup(pro), 200001)).toMatchObject({ input: 4, output: 18, cachedInput: 0.4 });
+  });
+
+  it("enforces the unified Carbon window and synchronous output cap", () => {
+    const fields = { ...frontier, inputTokens: "983040", outputTokens: "65536" };
+    expect(estimate(carbon, fields).options.some(o => o.model.id === carbon)).toBe(true);
+    expect(() => estimate(carbon, { ...fields, inputTokens: "983041" })).toThrow(/1048576/);
+    expect(() => estimate(carbon, { ...frontier, outputTokens: "65537" })).toThrow(/65536/);
+    expect(estimate(pro, { ...fields, inputTokens: "983041" }).options.some(o => o.model.id === carbon)).toBe(false);
+  });
+
+  it("uses the Carbon implicit cache floor without charging explicit storage", () => {
+    const option = (inputTokens: string) => estimate(carbon, {
+      ...frontier, inputTokens, outputTokens: "0", repeatedPrefixShare: "100",
+      cacheHitShare: "50", cacheHours: "200",
+    }).options.find(o => o.model.id === carbon)!;
+    expect(option("4095").cachingSavings).toBe(0);
+    const eligible = option("4096");
+    expect(eligible.storage).toBe(0);
+    expect(eligible.cachingSavings).toBeCloseTo(40.96 * 0.5 * (4 - 0.2));
+    expect(eligible.cacheWriteNote).toContain("Implicit caching only");
+  });
+
+  it("keeps stable Flash and Flash-Lite prices separate from Carbon", () => {
+    const factor = flashPromotionActive() ? 1 : 2;
+    expect(promptRates(lookup("gemini-3.6-flash"), 1000)).toMatchObject({
+      input: 0.75 * factor, output: 3.75 * factor, cachedInput: 0.075 * factor,
+      batchInput: 0.375 * factor, batchOutput: 1.875 * factor,
+    });
+    expect(lookup("gemini-3.1-flash-lite")).toMatchObject({
+      input: 0.25, output: 1.5, cachedInput: 0.025, batchInput: 0.125, batchOutput: 0.75,
+    });
+  });
+});
+
+describe("Groq batch eligibility", () => {
+  const qwen = "qwen/qwen3.8-27b";
+
+  it("prices Qwen at standard rates even with all requests delayable", () => {
+    expect(lookup(qwen)).toMatchObject({
+      input: 0.8, output: 4, batchEligible: false, batchInput: null, batchOutput: null,
+    });
+    // 10M input and 5M output tokens at $0.80 and $4 per million.
+    const result = estimate(qwen, { batchProcessingShare: "100" });
+    expect(result.currentCost).toBeCloseTo(28);
+    expect(result.options.find(o => o.model.id === qwen)).toMatchObject({
+      standard: 28, cost: 28, batchShare: 0, batchSavings: 0,
+    });
+  });
+
+  it.each([
+    ["openai/gpt-oss-120b", 6.85],
+    ["openai/gpt-oss-20b", 3.50],
+  ] as const)("retains the 50% batch discount for %s", (id, standard) => {
+    const result = estimate(qwen, {
+      taskType: "classification", qualityRequirement: "cheapest-that-works", batchProcessingShare: "100",
+    });
+    const option = result.options.find(o => o.model.id === id)!;
+    expect(option.standard).toBeCloseTo(standard);
+    expect(option.batchShare).toBe(1);
+    expect(option.batchSavings).toBeCloseTo(standard / 2);
+    expect(option.cost).toBeCloseTo(standard / 2);
+  });
+});
+
 describe("Optimization scenarios", () => {
   it("reconciles the audited workload without below-tier routing or short-prefix caching", () => {
     const r = estimate(undefined, { easyRequestShare: "30" });

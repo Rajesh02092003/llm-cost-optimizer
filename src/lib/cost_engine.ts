@@ -42,7 +42,9 @@ export const MODEL_PRICING: ModelPricing[] = [
   { id:"claude-sonnet-5-5", name:"Claude Sonnet 5.5", tier:"Mid-tier", input:2, output:10, cachedInput:0.1, batchInput:1, batchOutput:5, quality:2, shortWrite:2.5, cacheEligible:true, batchEligible:true },
   { id:"claude-haiku-5-5", name:"Claude Haiku 5.5", tier:"Smallest", input:0.1, output:0.5, cachedInput:0.01, batchInput:0.05, batchOutput:0.25, quality:1, shortWrite:0.125, cacheEligible:true, batchEligible:true },
 
-  { id:"gemini-3.1-pro-preview", name:"Gemini 3.1 Pro", availability:"Preview", tier:"Flagship", input:2, output:12, cachedInput:0.2, batchInput:1, batchOutput:6, quality:3, cacheEligible:true, batchEligible:true },
+  { id:"gemini-4-carbon", name:"Gemini Carbon", availability:"Production", tier:"Flagship", input:4, output:20, cachedInput:0.2, batchInput:2, batchOutput:10, quality:3, cacheEligible:true, batchEligible:true },
+  { id:"gemini-3.1-pro-preview", name:"Gemini 3.1 Pro", availability:"Preview", tier:"Frontier", input:2, output:12, cachedInput:0.2, batchInput:1, batchOutput:6, quality:3, cacheEligible:true, batchEligible:true },
+  { id:"gemini-3.8-flash", name:"Gemini 3.8 Flash", tier:"Mid-tier", input:0.75, output:3.75, cachedInput:0.075, batchInput:0.375, batchOutput:1.875, quality:2, cacheEligible:true, batchEligible:true },
   { id:"gemini-3.6-flash", name:"Gemini 3.6 Flash", tier:"Mid-tier", input:0.75, output:3.75, cachedInput:0.075, batchInput:0.375, batchOutput:1.875, quality:2, cacheEligible:true, batchEligible:true },
   { id:"gemini-3.1-flash-lite", name:"Gemini 3.1 Flash-Lite", tier:"Smallest", input:0.25, output:1.5, cachedInput:0.025, batchInput:0.125, batchOutput:0.75, quality:1, cacheEligible:true, batchEligible:true },
 
@@ -54,7 +56,7 @@ export const MODEL_PRICING: ModelPricing[] = [
   { id:"deepseek-flash", name:"DeepSeek V4.1 Flash", tier:"Smallest", input:0.3, output:1.2, cachedInput:0.006, batchInput:null, batchOutput:null, quality:1, cacheEligible:true, batchEligible:false, offPeakInput:0.15, offPeakOutput:0.6, offPeakCachedInput:0.003 },
 
   { id:"openai/gpt-oss-120b", name:"GPT-OSS 120B", tier:"Flagship", input:0.33, output:0.71, cachedInput:0.17, batchInput:0.165, batchOutput:0.355, quality:3, cacheEligible:true, batchEligible:true },
-  { id:"qwen/qwen3.8-27b", name:"Qwen 3.8 27B", tier:"Mid-tier", input:0.8, output:4, cachedInput:null, batchInput:0.4, batchOutput:2, quality:2, cacheEligible:false, batchEligible:true, availability:"Preview" },
+  { id:"qwen/qwen3.8-27b", name:"Qwen 3.8 27B", tier:"Mid-tier", input:0.8, output:4, cachedInput:null, batchInput:null, batchOutput:null, quality:2, cacheEligible:false, batchEligible:false, availability:"Preview" },
   { id:"openai/gpt-oss-20b", name:"GPT-OSS 20B", tier:"Smallest", input:0.17, output:0.36, cachedInput:0.09, batchInput:0.085, batchOutput:0.18, quality:1, cacheEligible:true, batchEligible:true },
 ];
 
@@ -159,9 +161,11 @@ function standardCost(input:number, output:number, model:ModelPricing) {
   return perMillion(input,model.input) + perMillion(output,model.output);
 }
 
+const isPricedFlash = (id: string) => id === "gemini-3.8-flash" || id === "gemini-3.6-flash";
+
 // Apply the per-request threshold to the average prompt, never monthly tokens.
 export function promptRates(model: ModelPricing, tokens: number): ModelPricing {
-  if (model.id === "gemini-3.6-flash" && !flashPromotionActive()) {
+  if (isPricedFlash(model.id) && !flashPromotionActive()) {
     return { ...model, input: 1.5, output: 7.5, cachedInput: 0.15, batchInput: 0.75, batchOutput: 3.75 };
   }
   if (model.id === "claude-haiku-5-5" && tokens > 100_000) {
@@ -213,6 +217,7 @@ const limits: Record<string, Limits> = {
   "gpt-6.2-sol": { context: 1050000, input: 922000, output: 128000 },
   "gpt-6-luna": { context: 1050000, output: 128000 },
   anthropic: { context: 1000000, output: 128000 },
+  "gemini-4-carbon": { context: 1048576, output: 65536 },
   "google-gemini": { input: 1048576, output: 65536 },
   "mistral-large-4-0": { context: 1000000 },
   mistral: { context: 256000 },
@@ -251,12 +256,14 @@ function cachePlan(model: ModelPricing, workload: WorkloadInput, v: ReturnType<t
   const tokens = prefix * v.requests;
   const gross = perMillion(tokens * hits, model.input - model.cachedInput);
   const write = perMillion(tokens * (1 - hits), Math.max(0, (model.shortWrite ?? model.input) - model.input));
-  const storage = provider === "google-gemini" ? perMillion(prefix * v.hours,
+  // Carbon supports implicit caching only, with no explicit storage charge.
+  const implicitOnly = model.id === "gemini-4-carbon";
+  const storage = provider === "google-gemini" && !implicitOnly ? perMillion(prefix * v.hours,
     model.id === "gemini-3.1-pro-preview" ? 4.5 :
-    model.id === "gemini-3.6-flash" && flashPromotionActive() ? 0.5 : 1) : 0;
+    isPricedFlash(model.id) && flashPromotionActive() ? 0.5 : 1) : 0;
   const note = !minimum ? "Minimum unpublished here. Use only confirmed same-model hits." :
     provider === "groq" ? "Conservative 1,024-token floor. No batch stacking." :
-    provider === "google-gemini" ? (v.hours ? "Explicit cache storage included." : "Implicit caching only, no storage fee.") :
+    provider === "google-gemini" ? (v.hours && !implicitOnly ? "Explicit cache storage included." : "Implicit caching only, no storage fee.") :
     "Misses include the short-lived cache write premium.";
   return { gross, write, storage, hits, note };
 }
@@ -318,7 +325,9 @@ export function calculateWorkloadCost(workload: WorkloadInput, currentModel: Mod
   const requiredQuality = getRequiredQuality(workload.qualityRequirement, workload.taskType);
   const models = eligibleModels(current, requiredQuality, input, output);
   const options = models.map(model => evaluate(model, workload, v, models))
-    .sort((a, b) => a.cost - b.cost || a.standard - b.standard)
+    // Avoid recommending a switch between identically priced Flash versions.
+    .sort((a, b) => a.cost - b.cost || a.standard - b.standard ||
+      (isPricedFlash(current.id) ? Number(b.model.id === current.id) - Number(a.model.id === current.id) : 0))
     .slice(0, 3);
   if (!options.length) throw new Error("No same-provider model meets both quality and token limits.");
   const best = options[0];

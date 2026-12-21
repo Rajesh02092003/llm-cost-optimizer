@@ -113,7 +113,7 @@ GENERAL EXTRACTION RULES:
 3. Never guess an AI provider or model. Normalize an explicitly named model to its exact ID below. Leave unknown models blank.
    openai: gpt-6.3-astra, gpt-6.2-sol, gpt-6-luna
    anthropic: claude-fable-5-2, claude-sonnet-5-5, claude-haiku-5-5
-   google-gemini: gemini-3.1-pro-preview, gemini-3.6-flash, gemini-3.1-flash-lite
+   google-gemini: gemini-4-carbon, gemini-3.1-pro-preview, gemini-3.8-flash, gemini-3.6-flash, gemini-3.1-flash-lite
    mistral: mistral-large-4-0, mistral-small-2603, ministral-3b-2512
    deepseek: deepseek-v4-pro, deepseek-flash
    groq: openai/gpt-oss-120b, qwen/qwen3.8-27b, openai/gpt-oss-20b

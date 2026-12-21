@@ -93,11 +93,23 @@
 - Complete production verification.
 - Proceed to MVP 3 — Deterministic Cost Engine.
 
-### Day 4 — 2026-12-19
+## Day 4 — 2026-12-18
+
+**Hours worked:** 0
+
+**Shipped today:** Personal day off.
+
+**Learned:** —
+
+**Stuck on:** —
+
+**Tomorrow:** Resume project work.
+
+## Day 5 — 2026-12-19
 
 **Hours worked:** 3
 
-Shipped Today:
+**Shipped today:**
 
 - Reviewed MVP 2 implementation.
 - Completed MVP 2 functional testing.
@@ -112,22 +124,69 @@ Shipped Today:
 - Implemented model downgrade selection based on quality requirements.
 - Created Git commits for the cost engine.
 
-Stuck On:
-
-- MVP 2 production verification is still pending.
-- GitHub push initially encountered a network connection issue.
-- MVP 3 cost optimization logic is not yet fully completed.
-
-Learned:
+**Learned:**
 
 - Reviewed deterministic LLM cost calculations.
 - Learned how prompt caching and batch processing affect monthly costs.
 - Worked with model pricing and downgrade selection.
 - Practiced TypeScript checks and Git version control.
 
-Tomorrow:
+**Stuck on:**
+
+- MVP 2 production verification is still pending.
+- GitHub push initially encountered a network connection issue.
+- MVP 3 cost optimization logic is not yet fully completed.
+
+**Tomorrow:**
 
 - Complete MVP 2 production verification.
 - Continue and complete MVP 3 cost optimization.
 - Implement routing savings and committed capacity calculations.
 - Start MVP 4 results and recommendations UI.
+
+## Day 6 — 2026-12-20
+
+**Hours worked:** 9
+
+**Shipped today:**
+
+- Completed verification and refinement of MVP 3 — Cost Optimization Engine.
+- Verified workload cost calculations, model downgrade recommendations, batch pricing, easy-request routing, prompt caching savings, DeepSeek off-peak pricing, committed capacity, and optimization waterfall logic.
+- Reviewed calculation accuracy, validation rules, edge cases, and prevention of double-counting optimization savings.
+- Completed verification and UI refinements for MVP 4 — Results Dashboard.
+- Verified current versus optimized costs, monthly and annual savings, optimization breakdowns, recommended models, alternative options, and Meterline call-to-action.
+- Reviewed results presentation, responsiveness, readability, and workload scenarios.
+- Verified single-workload and multiple-workload scenarios, low-savings and high-savings cases, and AI intake failure handling.
+- Ran the available automated tests successfully and verified the production build.
+- Verified the Groq API integration with a successful HTTP 200 response.
+- Verified the Upstash Redis integration and tested rate limiting: the first 10 requests were allowed and the 11th request was blocked.
+- Verified the daily $5 LLM budget protection and budget reservation logic, including the expected 228-unit reservation.
+- Cleaned up temporary Redis test keys after verification.
+- Prepared the MVP 5 Supabase database migration for atomic lead and report persistence.
+- Implemented and executed the PostgreSQL RPC function `public.save_lead_and_report(jsonb, jsonb)` successfully.
+- Added idempotency handling and addressed an edge case involving reports with a missing lead association.
+- Verified database function permissions: `service_role` can execute the function, while `anon` and `authenticated` roles cannot.
+- Reviewed Git history and confirmed commits across five distinct calendar days: December 15, 16, 17, 19, and 20.
+- Completed the day's Git commit and confirmed that the working tree is clean.
+
+**Learned:**
+
+- How to validate cost optimization calculations across different workload scenarios.
+- How optimization strategies such as caching, batching, and model routing affect estimated LLM costs.
+- How to test API rate limits and enforce a daily LLM spending limit using Redis.
+- How PostgreSQL transactions, RPC functions, idempotency, and database permissions support secure data persistence.
+- The importance of testing both successful and failure scenarios before deployment.
+
+**Stuck on:**
+
+- MVP 5 application integration is still pending, including connecting lead capture, server-side persistence, and report email delivery.
+- MVP 6 public shareable report URLs and rich link previews are not yet implemented.
+- Final end-to-end application verification and deployment checks remain pending.
+
+**Tomorrow:**
+
+- Complete MVP 5 application integration.
+- Implement MVP 6 public shareable report URLs and rich link previews.
+- Review and implement feasible bonus features.
+- Complete final testing, security checks, and documentation.
+- Verify all mandatory assignment deliverables and submit the project before the deadline.

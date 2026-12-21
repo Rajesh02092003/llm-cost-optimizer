@@ -1,13 +1,13 @@
 # API Pricing Sources
 
-**Project:** Meterline — LLM Cost Optimizer  
-**Catalog review:** December 20, 2026
+**Project:** TokenTuner by Meterline
+**Original catalog review:** December 20, 2026
 **Currency:** USD  
 **Pricing unit:** USD per 1 million tokens (USD/MTok)
 
 ## 1. Purpose
 
-This document records the API pricing references used by the LLM Cost Optimizer.
+This document records the API pricing references used by TokenTuner.
 
 The cost engine uses provider API token prices to estimate monthly workload costs and compare optimization strategies.
 
@@ -41,7 +41,7 @@ Only repeated-prefix and batch percentages are collected. There is no observed h
 ### Engine assumptions and source checks (December 20, 2026)
 
 1. Use average input tokens per request for price thresholds. Multiply per-request input and output by monthly volume. Apply each USD/MTok rate once and round only for display.
-2. Estimate standard uncached spend, then compare up to three same-provider base models that pass the task, preference and known token limits. A required quality upgrade can increase cost. Rank by the final cost of each tested configuration. No global optimum across providers is claimed.
+2. Estimate standard uncached spend, then evaluate all same-provider models that meet the task and user quality floors and known token limits. Rank them by optimized monthly cost and display up to three options. A required quality upgrade can increase cost. No global optimum across providers is claimed.
 3. Batch and easy shares are disjoint upper bounds, with equal average token sizes across paths. Only a split from the original to an eligible tier-1 model is tested. A full switch may dominate a split. The task and preference floor applies to every path.
 4. Evaluate ordinary, batch, routing and cache paths without stacking. Test the corners of the permitted batch/routing rectangle plus intersections with the one-cold-write boundary. Savings within each region are linear for a uniform request mix. Compare with caching disabled to avoid uneconomic writes or storage. Attribute signed standard model change first, then batch and routing against that base, then remaining cache reads net of expenses. This deliberately excludes combined discounts even where supported.
 5. Repeated prefix = floor(average input × repeated fraction). Separate hit estimate defaults to zero. Assume at least one cold miss per cache path. Charge short-lived write premiums on every prefix miss where documented, since standard input is already counted. No prewarmed-cache assumption. Multiple cold prefixes, expiry, varying hit rates and mixed request sizes can change real bills. Split workloads across pricing thresholds for better estimates.
@@ -50,19 +50,21 @@ Only repeated-prefix and batch percentages are collected. There is no observed h
 
 ### Price and limit source register
 
-Checked **2026-12-20** for all price tables and model IDs below. All text rates are USD per million tokens. Limits reported with K/M suffixes use conservative decimal conversions. Unknown limits do not imply unlimited capacity. Model-specific links in MODEL_TIERS.md supplement these sources.
+The original register dates to **2026-12-20**. The **2026-12-21** checks apply only to the provider details identified in the dated notes. They do not establish a full catalog recheck. All text rates are USD per million tokens. Limits reported with K/M suffixes use conservative decimal conversions. Unknown limits do not imply unlimited capacity. Model-specific links in MODEL_TIERS.md supplement these sources.
 
 - OpenAI [standard, long and batch](https://developers.openai.com/api/docs/pricing) and [cache](https://developers.openai.com/api/docs/guides/prompt-caching). All three require 1,024 visible prefix tokens. Use 30-minute writes. All three list 1,050,000 context and 128,000 output. Astra and Sol also list 922,000 input.
 - Anthropic [rates](https://platform.claude.com/docs/en/about-claude/pricing), [prefix table](https://platform.claude.com/docs/en/build-with-claude/prompt-caching), [model IDs and limits](https://platform.claude.com/docs/en/models/overview). All three list 512 minimum tokens, 1M context and 128K output. Use the five-minute write column. Longer TTLs are outside this estimate.
-- Google [text and storage rates](https://aistudio.google.com/docs/pricing) and [caching](https://aistudio.google.com/docs/caching?generate-content=true). Conservative Gemini 3 prefix floor 4,096. Each model page lists 1,048,576 input and 65,536 output. Implicit caching has no storage fee. The engine can evaluate supplied equivalent prefix-hours in tests. The nine-field UI has no storage data and grants no explicit cache savings. Storage = prefix tokens × hours × rate / 1M. Short and long Pro use the same storage rate. Flash rates change at 2027-01-01 UTC as a project date convention.
+- Google [text and storage rates](https://aistudio.google.com/docs/pricing) and [caching](https://aistudio.google.com/docs/caching). The four selected Gemini 3 endpoints have separate input and output caps of 1,048,576 and 65,536. Carbon has a combined window instead. See section 5. The nine-field UI has no storage duration. Storage = prefix tokens × hours × rate / 1M for explicit caching only. Flash rates change at 2027-01-01 UTC as a project date convention.
 - Mistral [rates](https://docs.mistral.ai/inference/pricing) and [batch](https://docs.mistral.ai/inference/batch-processing). Context 1M Large and 256K Small/Ministral. Separate maximum outputs and a numeric cache floor were not verified. Credit Large only with user-confirmed same-model hits. Batch input/output respectively 0.35/1.05, 0.075/0.30 and 0.05/0.05.
 - DeepSeek [rates and limits](https://api-docs.deepseek.com/quick_start/pricing/) and [cache persistence](https://api-docs.deepseek.com/guides/kv_cache/). Both list 1M context and 384K output. Best-effort whole persisted prefix matches only. No verified fixed floor. Credit user-confirmed hits only on the same model.
-- Groq [models](https://console.groq.com/docs/models), [cache](https://console.groq.com/docs/prompt-caching), [batch](https://console.groq.com/docs/batch). Context 131,072. Output 65,536 for GPT-OSS and 16,384 for Qwen. Use the upper end of the documented 128–1,024 minimum range for GPT-OSS because the exact floor was not established. No Qwen cache credit. Batch input/output for 120B, Qwen and 20B respectively 0.165/0.355, 0.40/2 and 0.085/0.18.
+- Groq [models](https://console.groq.com/docs/models), [cache](https://console.groq.com/docs/prompt-caching), [batch](https://console.groq.com/docs/batch). Context 131,072. Output 65,536 for GPT-OSS and 16,384 for Qwen. Use the upper end of the documented 128–1,024 minimum range for GPT-OSS because the exact floor was not established. No Qwen cache credit. Applying the documented 50% batch discount to eligible GPT-OSS 120B and 20B gives input/output rates of 0.165/0.355 and 0.085/0.18 respectively.
+
+**Qwen batch eligibility · checked 2026-12-21.** The [Groq Batch chat support table](https://console.groq.com/docs/batch) lists both GPT-OSS models but omits `qwen/qwen3.8-27b`. TokenTuner therefore applies no batch discount to Qwen, even when all requests can wait. Its [standard input and output prices](https://console.groq.com/docs/model/qwen/qwen3.8-27b) remain $0.80 and $4.00 per million tokens respectively. A comparison may still show batch savings for an eligible GPT-OSS alternative.
 
 ## 3. OpenAI
 
 **Official pricing source:**  
-https://platform.openai.com/pricing
+https://developers.openai.com/api/docs/pricing
 
 **Model documentation:**  
 https://developers.openai.com/api/docs/models
@@ -110,10 +112,10 @@ Batch processing is intended for eligible asynchronous workloads. Do not confuse
 ## 4. Anthropic
 
 **Official pricing source:**  
-https://claude.com/pricing
+https://platform.claude.com/docs/en/about-claude/pricing
 
 **Model documentation:**  
-https://docs.anthropic.com/en/docs/about-claude/models/overview
+https://platform.claude.com/docs/en/models/overview
 
 ### 4.1 Standard API Pricing
 
@@ -155,19 +157,27 @@ Anthropic documents a 50% discount for eligible Batch API input and output token
 
 ## 5. Google Gemini
 
+Reviewed 2026-12-21 against the Gemini Developer API [pricing table](https://aistudio.google.com/docs/pricing), [models](https://aistudio.google.com/docs/models), [caching guide](https://aistudio.google.com/docs/caching) and [Batch API](https://ai.google.dev/gemini-api/docs/batch-api). Text rates below are USD per million tokens. Batch has a 24-hour turnaround target. TokenTuner keeps cache and batch traffic separate even where Google publishes a cached batch price.
+
+[Gemini Carbon](https://aistudio.google.com/docs/models/gemini-4-carbon) is stable and paid-only. Count billed thinking tokens in output. The estimator uses the normal synchronous output cap of 65,536 within a shared 1,048,576-token input-plus-output window. Optional long decode is outside scope. No 200K price step applies to Carbon.
+
+Carbon uses implicit caching only. Google lists a 4,096-token minimum for Carbon, 3.8 Flash, 3.6 Flash and 3.1 Pro Preview. TokenTuner also applies that conservative floor to 3.1 Flash-Lite, whose exact minimum was not established in the general guide. The cache hit rate is not guaranteed. Google announces a 1.25× default Gemini 4 write rate from January 12, 2027 with opt-out. Revisit pricing before that date. The current snapshot excludes that future surcharge.
+
 **Official pricing source:**  
-https://ai.google.dev/gemini-api/docs/pricing
+https://aistudio.google.com/docs/pricing
 
 **Model documentation:**  
-https://ai.google.dev/gemini-api/docs/models
+https://aistudio.google.com/docs/models
 
-[Google's alias notice](https://aistudio.google.com/docs/models/gemini-3.5-flash) maps 3.5 Flash to 3.6 Flash. [Google pricing](https://aistudio.google.com/docs/pricing#gemini-3.6-flash) lists promotional rates through December 31, 2026. Recheck before January 1, 2027. Published post-promotion rates double the 3.6 Flash entries below. The catalog is a fixed snapshot.
+[Google's alias notice](https://aistudio.google.com/docs/models/gemini-3.5-flash) maps 3.5 Flash to 3.6 Flash. [Google pricing](https://aistudio.google.com/docs/pricing#gemini-3.6-flash) lists promotional rates through December 31, 2026. Recheck before January 1, 2027. Published post-promotion rates double the 3.6 and 3.8 Flash entries below. The engine switches these rates on January 1, 2027 UTC. See the [3.8 Flash rate table](https://aistudio.google.com/docs/models/gemini-3.8-flash#pricing).
 
 ### 5.1 Standard API Pricing
 
 | Model                  | API Model ID             | Input ($/MTok) | Output ($/MTok) |
 | ---------------------- | ------------------------ | -------------: | --------------: |
+| Gemini Carbon          | `gemini-4-carbon`        |          $4.00 |          $20.00 |
 | Gemini 3.1 Pro Preview | `gemini-3.1-pro-preview` |          $2.00 |          $12.00 |
+| Gemini 3.8 Flash       | `gemini-3.8-flash`       |          $0.75 |           $3.75 |
 | Gemini 3.6 Flash       | `gemini-3.6-flash`       |          $0.75 |           $3.75 |
 | Gemini 3.1 Flash-Lite  | `gemini-3.1-flash-lite`  |          $0.25 |           $1.50 |
 
@@ -185,7 +195,9 @@ Google documents cached input pricing for the selected models.
 
 | Model                  | Cached Input ($/MTok) | Cache Storage ($/MTok-hour) |
 | ---------------------- | --------------------: | --------------------------: |
+| Gemini Carbon          |                 $0.20 |          Implicit only |
 | Gemini 3.1 Pro Preview |                 $0.20 |                       $4.50 |
+| Gemini 3.8 Flash       |                 $0.075 |                      $0.50 |
 | Gemini 3.6 Flash       |                 $0.075 |                      $0.50 |
 | Gemini 3.1 Flash-Lite  |                $0.025 |                       $1.00 |
 
@@ -199,17 +211,21 @@ Google documents a 50% Batch discount for eligible requests.
 
 | Model                  | Batch Input ($/MTok) | Batch Output ($/MTok) |
 | ---------------------- | -------------------: | --------------------: |
+| Gemini Carbon          |                $2.00 |                $10.00 |
 | Gemini 3.1 Pro Preview |                $1.00 |                 $6.00 |
+| Gemini 3.8 Flash       |                $0.375 |                $1.875 |
 | Gemini 3.6 Flash       |                $0.375 |                $1.875 |
 | Gemini 3.1 Flash-Lite  |               $0.125 |                 $0.75 |
 
 For Gemini 3.1 Pro Preview prompts above 200K tokens, Batch input is $2.00 and Batch output is $9.00 per MTok.
 
-For cached tokens processed through Batch, the documented cached input rates are:
+These [Batch cached input rates](https://aistudio.google.com/docs/pricing) are for reference only. TokenTuner does not collect batch-specific cache hits. It prices batch inputs and outputs at ordinary batch rates and credits standard cache hits only on separate non-batch, non-routed traffic. This can overestimate costs for workloads with real cache hits inside a batch.
 
 | Model                  | Batch Cached Input ($/MTok) |
 | ---------------------- | --------------------------: |
-| Gemini 3.1 Pro Preview |                       $0.20 |
+| Gemini Carbon          |                       $0.10 |
+| Gemini 3.1 Pro Preview | $0.20 through 200K, $0.40 above |
+| Gemini 3.8 Flash       |                     $0.0375 |
 | Gemini 3.6 Flash       |                     $0.0375 |
 | Gemini 3.1 Flash-Lite  |                     $0.0125 |
 
@@ -217,7 +233,7 @@ For cached tokens processed through Batch, the documented cached input rates are
 
 - Use paid-tier Standard rates as the baseline.
 - Gemini 3.1 Pro Preview must be identified as Preview.
-- Respect the 200K prompt-length pricing threshold for Gemini 3.1 Pro Preview.
+- [3.1 Pro Preview](https://aistudio.google.com/docs/models/gemini-3.1-pro-preview) uses average input per request. At 200,000 tokens the lower rates apply. From 200,001 the higher rates apply to the entire request, including output. Split mixed prompt lengths into separate workloads.
 - Apply cached input rates only to eligible repeated-prefix tokens.
 - Cache storage is a separate hourly charge.
 - Explicit cache pricing uses known total prefix-hours. Blank or zero selects implicit caching.
@@ -356,7 +372,9 @@ The following table summarizes the standard input and output rates used by the a
 | Anthropic     | Claude Fable 5.2       |          $8.00 |          $40.00 |
 | Anthropic     | Claude Sonnet 5.5      |          $2.00 |          $10.00 |
 | Anthropic     | Claude Haiku 5.5       |          $0.10 |           $0.50 |
+| Google Gemini | Gemini Carbon          |          $4.00 |          $20.00 |
 | Google Gemini | Gemini 3.1 Pro Preview |          $2.00 |          $12.00 |
+| Google Gemini | Gemini 3.8 Flash       |          $0.75 |           $3.75 |
 | Google Gemini | Gemini 3.6 Flash       |          $0.75 |           $3.75 |
 | Google Gemini | Gemini 3.1 Flash-Lite  |          $0.25 |           $1.50 |
 | Mistral       | Mistral Large 4        |          $0.70 |           $2.10 |
@@ -389,18 +407,18 @@ Before final submission:
 
 ### OpenAI
 
-- Pricing: https://platform.openai.com/pricing
+- Pricing: https://developers.openai.com/api/docs/pricing
 - Models: https://developers.openai.com/api/docs/models
 
 ### Anthropic
 
-- Pricing: https://claude.com/pricing
-- Models: https://docs.anthropic.com/en/docs/about-claude/models/overview
+- Pricing: https://platform.claude.com/docs/en/about-claude/pricing
+- Models: https://platform.claude.com/docs/en/models/overview
 
 ### Google Gemini
 
-- Pricing: https://ai.google.dev/gemini-api/docs/pricing
-- Models: https://ai.google.dev/gemini-api/docs/models
+- Pricing: https://aistudio.google.com/docs/pricing
+- Models: https://aistudio.google.com/docs/models
 
 ### Mistral
 
@@ -442,3 +460,15 @@ All prices are subject to change. Official provider pricing documentation is the
 The Credex brief requests a flagship, middle and smallest model per provider. [DeepSeek's direct API table](https://api-docs.deepseek.com/quick_start/pricing/) lists deepseek-flash (V4.1 Flash 1214) and deepseek-v4-pro (V4 Pro 0813). The older V4 Flash and experimental vision aliases resolve to the same Flash service and price. Neither provides independent mid-tier pricing or quality evidence. Both active text endpoints list 1M context and 384K maximum output. Keep two distinct options until a third has an independent price, available identifier, limits and evidence. No additional tier inferred from thinking modes.
 
 The nine-field estimate credits no measured cache hits or routed requests. A cache comparison requires at least two remaining requests. A single-request routing comparison needs at least one non-batch request and a feasible tier-1 destination. These unit comparisons are independent of the monthly plan. Internal technical tests use explicit disjoint eligibility and hit inputs only. Cache floors and model-specific source links are in the register above.
+
+## TokenTuner source review · 2026-12-21
+
+Spot checks of the [OpenAI price table](https://developers.openai.com/api/docs/pricing), [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing), [Gemini text rates](https://aistudio.google.com/docs/pricing), [Mistral rates](https://docs.mistral.ai/inference/pricing), [DeepSeek peak pricing](https://api-docs.deepseek.com/quick_start/pricing/) and [Groq hosted models](https://console.groq.com/docs/models) supplement the dated register above. They do not constitute a fresh audit of every SKU or discount. The widget and launch example use explicit hypothetical discounts. CSV records supply quantities only. The 20% commitment comes from the assignment, not a provider tariff.
+
+### Groq comparison reservations · checked 2026-12-21
+
+[Groq production model table](https://console.groq.com/docs/models) lists GPT-OSS 120B at $0.33 input / $0.71 output and GPT-OSS 20B at $0.17 / $0.36 per million tokens, both with 131,072 context. See [reasoning controls](https://console.groq.com/docs/reasoning). The spot-check reserves the entire context plus 512 completion tokens rounded upward to $0.0001 for each call. This is a protective allowance, separate from the workload estimate.
+
+### Alert revision 2026-12-21.1
+
+The first alert edition identifies the existing deployed catalog. The date is a version label, not a new verification of every provider. Each subscription records effective rates for its workload sizes. Before a price release, check the relevant official link above, record the date and affected fields, update the catalog and edition in src/lib/price-alerts.ts, then review and test the change. The worker compares effective rate fingerprints, including time-dependent changes. No provider site is scraped.

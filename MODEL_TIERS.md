@@ -1,13 +1,15 @@
 # Model Tiers and Classification
 
-**Project:** Meterline — LLM Cost Optimizer  
-**Last verified:** December 16, 2026
+**Project:** TokenTuner by Meterline
+**Original tier review:** December 16, 2026
+
+The task eligibility review followed on December 20. The December 21 notes cover specific provider updates, including Gemini. These dates do not imply that every placement was reverified.
 
 ---
 
 ## 1. Purpose
 
-This document defines the model catalog and project-level tier classification used by the LLM Cost Optimizer.
+This document defines the model catalog and quality tiers used by TokenTuner.
 
 The three tiers are:
 
@@ -46,7 +48,7 @@ Additional model documented by the provider: GPT-6.1 Terra (`gpt-6.1-terra`).
 
 **Official references:**
 
-- https://platform.openai.com/pricing
+- https://developers.openai.com/api/docs/pricing
 - https://developers.openai.com/api/docs/models
 
 ### 2.2 Anthropic
@@ -61,23 +63,29 @@ Additional model documented by the provider: Claude Opus 5.5.
 
 **Official references:**
 
-- https://claude.com/pricing
-- https://docs.anthropic.com/en/docs/about-claude/models/overview
+- https://platform.claude.com/docs/en/about-claude/pricing
+- https://platform.claude.com/docs/en/models/overview
 
 ### 2.3 Google Gemini
 
 | Tier     | Display Name          | API Model ID             | Availability |
 | -------- | --------------------- | ------------------------ | ------------ |
-| Flagship | Gemini 3.1 Pro        | `gemini-3.1-pro-preview` | Preview      |
+| Flagship | Gemini Carbon         | `gemini-4-carbon`        | Stable       |
+| Frontier | Gemini 3.1 Pro        | `gemini-3.1-pro-preview` | Preview      |
+| Mid-tier | Gemini 3.8 Flash      | `gemini-3.8-flash`       | Stable       |
 | Mid-tier | Gemini 3.6 Flash      | `gemini-3.6-flash`       | Stable       |
 | Smallest | Gemini 3.1 Flash-Lite | `gemini-3.1-flash-lite`  | Stable       |
 
-Gemini 3.1 Pro is marked as Preview. Its availability and capabilities may change.
+Reviewed 2026-12-21. [Google’s model directory](https://aistudio.google.com/docs/models) identifies Carbon as its strongest reasoning model. Keep 3.1 Pro Preview separately so existing workloads retain their own rates and context rules. Both qualify for the project's tier 3. A cheaper eligible preview may be recommended. Check availability and quality before switching.
+
+[Gemini 4 Carbon](https://aistudio.google.com/docs/models/gemini-4-carbon) is TokenTuner’s flagship reasoning model. [Gemini 3.8 Flash](https://aistudio.google.com/docs/models/gemini-3.8-flash) is the current flagship Flash option in our selected catalog. Google lists it as stable and describes it as its most intelligent Flash model. We retain Gemini 3.6 Flash for compatibility with existing workloads. Both Flash versions occupy TokenTuner’s mid-tier, and the estimator keeps the user’s version when prices tie. Neither has a published shutdown date as of 2026-12-21.
+
+Google's [lifecycle table](https://aistudio.google.com/docs/deprecations) lists May 7, 2027 as the earliest possible shutdown of 3.1 Flash-Lite and recommends [3.5 Flash-Lite](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite). Reassess before then. Never silently reprice one as the other.
 
 **Official references:**
 
-- https://ai.google.dev/gemini-api/docs/models
-- https://ai.google.dev/gemini-api/docs/pricing
+- https://aistudio.google.com/docs/models
+- https://aistudio.google.com/docs/pricing
 
 ### 2.4 Mistral
 
@@ -136,7 +144,7 @@ Qwen 3.8 27B is marked as Preview. Its availability and pricing may change. It s
 | ------------- | ------------------------ | ---------------------- | --------------------- |
 | OpenAI        | GPT-6.3 Astra            | GPT-6.2 Sol            | GPT-6 Luna            |
 | Anthropic     | Claude Fable 5.2         | Claude Sonnet 5.5      | Claude Haiku 5.5      |
-| Google Gemini | Gemini 3.1 Pro (Preview) | Gemini 3.6 Flash       | Gemini 3.1 Flash-Lite |
+| Google Gemini | Gemini Carbon | Gemini 3.8 Flash | Gemini 3.1 Flash-Lite |
 | Mistral       | Mistral Large 4          | Mistral Small 4        | Ministral 3B          |
 | DeepSeek      | DeepSeek V4 Pro          | Not available          | DeepSeek V4.1 Flash   |
 | Groq          | GPT-OSS 120B             | Qwen 3.8 27B (Preview) | GPT-OSS 20B           |
@@ -147,13 +155,13 @@ Qwen 3.8 27B is marked as Preview. Its availability and pricing may change. It s
 
 The application uses the user's quality requirement to guide model selection.
 
-| User Requirement    | Preferred Tier |
-| ------------------- | -------------- |
-| Must stay frontier  | Flagship       |
-| Good enough is fine | Mid-tier       |
-| Cheapest that works | Smallest       |
+| User Requirement    | Minimum quality level |
+| ------------------- | --------------------: |
+| Must stay frontier  | 3 |
+| Good enough is fine | 2 |
+| Cheapest that works | 1 |
 
-This mapping is a starting recommendation. The application should also consider task type, model availability, and pricing.
+The engine uses the higher of the user’s minimum and the task-specific quality floor in section 5. For example, code generation requires level 3 even when the user selects “Cheapest that works.” Both Gemini Carbon and Gemini 3.1 Pro Preview meet level 3.
 
 For DeepSeek, the absence of a verified Mid-tier model means the application must not silently invent one. It should use an available alternative or explain that the requested tier is unavailable.
 
@@ -163,14 +171,14 @@ Preview models must be identified in recommendation results. A Preview model sho
 
 ## 5. Task-Specific Model Classification
 
-| Task Type                   | Recommended Starting Tier | Reason                                                                           |
+| Task Type                   | Task minimum quality level | Reason                                                                           |
 | --------------------------- | ------------------------- | -------------------------------------------------------------------------------- |
-| Chat                        | Mid-tier                  | Balances response quality, latency, and cost for general conversations.          |
-| Classification / Extraction | Smallest                  | Suitable for many repetitive and structured tasks.                               |
-| Summarisation               | Mid-tier                  | Balances summary quality and processing cost.                                    |
-| Code Generation             | Flagship                  | Complex coding and debugging may require stronger reasoning.                     |
-| RAG / Q&A                   | Mid-tier                  | Suitable for answering questions using retrieved context.                        |
-| Agentic / Multi-step        | Flagship                  | Planning, tool usage, and multi-step reasoning can benefit from stronger models. |
+| Chat                        | 2 | Balances response quality, latency, and cost for general conversations.          |
+| Classification / Extraction | 1 | Suitable for many repetitive and structured tasks.                               |
+| Summarisation               | 2 | Balances summary quality and processing cost.                                    |
+| Code Generation             | 3 | Complex coding and debugging may require stronger reasoning.                     |
+| RAG / Q&A                   | 2 | Suitable for answering questions using retrieved context.                        |
+| Agentic / Multi-step        | 3 | Planning, tool usage, and multi-step reasoning can benefit from stronger models. |
 
 ### 5.1 Evidence and Evaluation References by Task
 
@@ -178,7 +186,7 @@ Preview models must be identified in recommendation results. A Preview model sho
 | --------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Chat                        | [OpenAI Models](https://developers.openai.com/api/docs/models)                            | Review model capabilities and intended use cases.                                  |
 | Classification / Extraction | [Berkeley Function-Calling Leaderboard](https://gorilla.cs.berkeley.edu/leaderboard.html) | Refer to structured-output and function-calling evaluation.                        |
-| Summarisation               | [LiveBench](https://livebench.ai/)                                                        | Use as supporting evidence for language and reasoning capabilities.                |
+| Summarisation               | [LiveBench](https://livebench.ai/)                                                        | Use to evaluate language and reasoning capabilities in future tests.                |
 | Code Generation             | [SWE-bench](https://www.swebench.com/)                                                    | Refer to software engineering and coding task performance.                         |
 | RAG / Q&A                   | [Artificial Analysis](https://artificialanalysis.ai/)                                     | Compare model capabilities and cost; validate with retrieval-based test questions. |
 | Agentic / Multi-step        | [Berkeley Function-Calling Leaderboard](https://gorilla.cs.berkeley.edu/leaderboard.html) | Refer to tool-calling and function-use evaluation.                                 |
@@ -203,8 +211,8 @@ The following public resources can help validate model suitability for different
 - [SWE-bench](https://www.swebench.com/)
 - [Berkeley Function-Calling Leaderboard](https://gorilla.cs.berkeley.edu/leaderboard.html)
 - [OpenAI model documentation](https://developers.openai.com/api/docs/models)
-- [Anthropic model documentation](https://docs.anthropic.com/en/docs/about-claude/models/overview)
-- [Gemini model documentation](https://ai.google.dev/gemini-api/docs/models)
+- [Anthropic model documentation](https://platform.claude.com/docs/en/models/overview)
+- [Gemini model documentation](https://aistudio.google.com/docs/models)
 - [Mistral model documentation](https://docs.mistral.ai/inference/models)
 - [DeepSeek API documentation](https://api-docs.deepseek.com/)
 - [Groq model documentation](https://console.groq.com/docs/models)
@@ -223,12 +231,12 @@ Benchmarks should be selected according to the workload. For example, coding ben
 6. Model selection should consider quality, cost, latency, and workload requirements together.
 7. All model IDs must be rechecked against official provider documentation before production integration.
 8. The DeepSeek catalog currently contains two verified model entries; no unsupported third model is assumed.
-9. Benchmark references support the initial routing assumptions; they do not represent tests performed by Meterline.
+9. Provider documentation and published model capabilities inform the initial quality classifications. The listed benchmark resources provide a framework for further validation. No independent benchmark testing or numerical quality equivalence is claimed.
 10. The application and this document must use matching provider names, model display names, and API model IDs.
 
-## 8. Task eligibility evidence reviewed 2026-12-20
+## 8. Task eligibility evidence
 
-These are qualitative judgments from published model cards. The date is the review date. No benchmark was run and no numerical score is inferred. For each exact ID, the task group gives the permitted uses before applying user preference and token limits.
+These are qualitative judgments from published model cards. The initial task eligibility review was on 2026-12-20. See the provider sections for later updates. No benchmark was run and no numerical score is inferred. For each exact ID, the task group gives the permitted uses before applying user preference and token limits.
 
 - **1** permits classification/extraction.
 - **2** adds chat, summarisation and RAG/Q&A to group 1.
@@ -244,8 +252,10 @@ A higher preference can only tighten this floor, including on routed traffic. Th
 | [claude-fable-5-2](https://platform.claude.com/docs/en/models/overview) | 3 | Long-horizon reasoning supports agents and code. |
 | [claude-sonnet-5-5](https://platform.claude.com/docs/en/models/overview) | 2 | Speed and intelligence balance supports chat and synthesis. |
 | [claude-haiku-5-5](https://platform.claude.com/docs/en/models/overview) | 1 | Provider explicitly describes extraction and classification. |
+| [gemini-4-carbon](https://aistudio.google.com/docs/models/gemini-4-carbon) | 3 | Google emphasizes complex software engineering, scientific reasoning and multi-step agents. Tier placement is a project judgment. |
 | [gemini-3.1-pro-preview](https://aistudio.google.com/docs/models/gemini-3.1-pro-preview) | 3 | Software engineering and precise tool execution support multi-step tasks. Confirm preview access. |
-| [gemini-3.6-flash](https://aistudio.google.com/docs/models/gemini-3.6-flash) | 2 | Fast general reasoning supports interactive work. Requiring Pro for agents is a project choice. |
+| [gemini-3.8-flash](https://aistudio.google.com/docs/models/gemini-3.8-flash) | 2 | Fast reasoning for software and enterprise workflows. Tier 2 reflects project judgment. Benchmark equivalence to 3.6 has not been established. |
+| [gemini-3.6-flash](https://aistudio.google.com/docs/models/gemini-3.6-flash) | 2 | Fast general reasoning supports interactive work. Requiring tier 3 for agents is a project choice. |
 | [gemini-3.1-flash-lite](https://aistudio.google.com/docs/models/gemini-3.1-flash-lite) | 1 | Lightweight extraction is an explicit use case. |
 | [mistral-large-4-0](https://docs.mistral.ai/models/mistral-large-4-0) | 3 | Hybrid reasoning and agent capabilities support complex workflows. |
 | [mistral-small-2603](https://docs.mistral.ai/models/mistral-small-4-0-26-03) | 2 | Instruction, reasoning and document support justify the general text tier. |
@@ -256,4 +266,12 @@ A higher preference can only tighten this floor, including on routed traffic. Th
 | [qwen/qwen3.8-27b](https://console.groq.com/docs/model/qwen/qwen3.8-27b) | 2 | Reasoning and structured output support general tasks. Preview status makes the assignment conservative. |
 | [openai/gpt-oss-20b](https://console.groq.com/docs/model/openai/gpt-oss-20b) | 1 | Smaller hosted reasoning and structured output option for tagging. No measured inferiority is implied. |
 
-DeepSeek lists two distinct priced text endpoints. Retired aliases do not create an independent mid-tier candidate. A tier-2 minimum therefore requires Pro. No cross-provider quality equivalence or leaderboard ranking is assumed.
+DeepSeek lists two distinct priced text endpoints. The legacy aliases resolving to the current Flash endpoint do not create an independent mid-tier candidate. A tier-2 minimum therefore requires Pro. No cross-provider quality equivalence or leaderboard ranking is assumed.
+
+## TokenTuner review policy
+
+Read the model-specific provider links above together with the floors in src/lib/cost_engine.ts. Classification accepts group 1 and above. Chat, summarization and retrieval require group 2 or 3. Code generation and agentic work require group 3. The selected preference may increase a floor. These are conservative product judgments. Before switching, evaluate task-specific label accuracy, grounded answers, code tests or tool completion on representative data. No benchmark scores were measured by this project.
+
+### Interpreting a live sample
+
+The optional GPT-OSS comparison shows individual responses under a short completion cap. A single sample cannot validate a quality floor or change a tier. Record representative tasks, expected outputs and acceptance criteria before evaluating a switch. The DeepSeek middle-tier gap remains open until a distinct eligible endpoint is documented.

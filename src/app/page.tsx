@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import PlainEnglishIntake from "@/components/PlainEnglishIntake";
+import CsvImport from "@/components/CsvImport";
 import CostResults from "@/components/CostResults";
 
 import { MODEL_PRICING, getProvider, canonicalModelId, calculateWorkloadCost, totals } from "@/lib/cost_engine";
@@ -285,27 +286,33 @@ export default function Home() {
   );
 
   return (
-    <main className="min-h-screen [overflow-wrap:anywhere] bg-slate-50 px-3 py-8 sm:px-6 sm:py-12">
-      <div className="mx-auto w-full min-w-0 max-w-4xl">
-        <h1 className="text-3xl font-bold text-slate-900">
-          LLM Cost Optimizer
-        </h1>
-
-        <p className="mt-2 text-slate-700">
-          Understand your AI spending and find ways to reduce it.
-        </p>
+    <main className="min-h-screen [overflow-wrap:anywhere]">
+      <header className="hero">
+        <div className="hero-copy">
+          <p className="eyebrow">LLM COST CALCULATOR</p>
+          <h1>Optimize your LLM spend.<br/><em>Keep the intelligence.</em></h1>
+          <p>Compare models, batch pricing and caching across six providers. Set a quality floor and see your monthly estimate before sharing an email.</p>
+          <a href="#manual">Enter manually ↓</a>
+          <a href="#import" onClick={() => document.querySelector<HTMLDetailsElement>("#import")?.setAttribute("open", "")}>Import CSV ↓</a>
+        </div>
+        <svg className="signal" viewBox="0 0 320 200" aria-hidden="true">
+          {Array.from({length: 22}, (_, i) => <path key={i} d={`M0 ${90+i*3} C85 ${90+i*3},90 ${-130+i*12},165 ${100+i*3} S250 ${4+i*4},320 ${28+i*4}`} fill="none" stroke={i%4 ? "#4de5cf" : "#c5f989"} opacity={1-i*.032}/>)}
+        </svg>
+      </header>
+      <div className="workspace content-shell">
 
         <PlainEnglishIntake modelCatalog={MODEL_CATALOG} onApply={applyAI} />
 
-        <section className="mt-8 min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-6">
+        <section id="manual" className="mt-6 min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-6">
           <h2 className="text-xl font-bold text-slate-900">
-            Add Your Workload
+            Monthly workloads
           </h2>
 
           <p className="mt-2 text-sm text-slate-700">
             Enter your current AI model usage. This browser saves your form when local storage is available.
           </p>
 
+          <CsvImport onApply={applyAI} />
           {storageError && <p role="alert" className="mt-2 text-amber-900">{storageError}</p>}
 
           {workloads.map((w, index) => (
@@ -466,27 +473,26 @@ export default function Home() {
             </div>
           ))}
 
-          <div className="mt-8">
+          <div className="mt-6 flex flex-wrap items-center gap-4 border-t border-slate-200 pt-5">
             <button
               type="button"
               onClick={add}
-              className="rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700"
+              className="w-full rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 font-semibold text-blue-800 hover:bg-teal-100 sm:w-auto"
             >
               + Add Another Workload
             </button>
 
-            <p className="mt-3 text-sm font-medium text-slate-700">
+            <p className="text-sm font-medium text-slate-700">
               Total Workloads: {workloads.length}
             </p>
+            <button
+              type="button"
+              onClick={validate}
+              className="w-full rounded-lg bg-[#0b393b] px-4 py-3 font-semibold text-white hover:bg-blue-800 md:ml-auto md:w-auto"
+            >
+              Validate and Estimate Cost
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={validate}
-            className="mt-6 rounded-lg bg-slate-900 px-5 py-3 font-semibold text-white hover:bg-slate-700"
-          >
-            Validate and Estimate Cost
-          </button>
 
           {errors.length > 0 && (
             <div

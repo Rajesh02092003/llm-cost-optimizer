@@ -1,6 +1,8 @@
 # TokenTuner build log
 
-**Total hours worked:** Pending the developer’s time record. December 21 hours are still unconfirmed.
+**Total hours worked:** Approximately 31 hours. The December 17 entry is an estimate.
+
+The assignment was shared on December 15, 2026 and due December 21 at 11:59 PM IST. The six-day interval includes seven calendar dates when both the release and deadline dates are counted. This log retains both dates and the December 18 day off.
 
 Entries describe work and plans as of each day. Git records the initial scaffold on December 15 (`24a4ec5`) and the first custom form on December 16 (`56afd2e`). The form work below follows the day recorded by the developer.
 
@@ -199,7 +201,7 @@ Entries describe work and plans as of each day. Git records the initial scaffold
 
 ## Day 7 — 2026-12-21
 
-**Hours worked:** Pending author confirmation
+**Hours worked:** Approximately 9 (around 10:30 AM–8:30 PM, less approximately one hour of breaks)
 
 **Shipped today:**
 
@@ -207,7 +209,7 @@ Entries describe work and plans as of each day. Git records the initial scaffold
 - Fixed the Redis utility lint errors (321aca2) and generated Next.js route types before CI type-checking (2dad166). GitHub Actions passed 189 tests on that commit.
 - Recorded a captioned walkthrough on the deployed app. The example estimated a drop from $2,800 to $595 per month. No email was submitted.
 - Measured the production homepage with Lighthouse. Mobile scored 97/100/100 and desktop 100/100/100 for performance, accessibility and best practices. Linked the app, demo and evidence in README and TESTS.
-- Documented one discovery conversation, withholding identifying details and quotes from publication. Removed the duplicate test script in package.json. The 189-test suite, lint, TypeScript and Git whitespace checks passed after that correction.
+- Completed two discovery conversations and kept identifying details and quotes private where publication permission was unconfirmed. Removed the duplicate test script in package.json. The 189-test suite, lint, TypeScript and Git whitespace checks passed after that correction.
 - Added optional monthly caching and routing assumptions and a separate comparison against the original model. Bounded streamed request sizes and aligned trusted IP checks. The expanded local suite passed 195 tests and the production build passed (`41478a4`).
 - Fixed a review edit that let hexadecimal input drive an estimate behind a blank numeric field. Checked signed reports before streaming so invalid or unavailable pages return HTTP 404. The [final application commit](https://github.com/Rajesh02092003/llm-cost-optimizer/commit/d89eb7d505d21aad6f5bec348c99502834c531ea) passed 206/206 local tests across ten files, ESLint, TypeScript and the production build. [GitHub offline checks](https://github.com/Rajesh02092003/llm-cost-optimizer/actions/runs/50797050182) passed. Local and remote main matched with a clean working tree after the push.
 - Confirmed Vercel showed Ready for `d89eb7d`. Checked AI intake, monthly caching and easy-request routing assumptions, saving and opening a public report, sharing and the Open Graph preview in production. Captured screenshots of the assumptions.
@@ -220,9 +222,9 @@ Entries describe work and plans as of each day. Git records the initial scaffold
 
 **Stuck on:**
 
-- One discovery conversation is documented privately. One contact has not replied and the planned third conversation has not happened. The early intake exchange is documented from recollection without an exact transcript.
+- Several people were contacted for a third interview. None had replied by submission preparation, so the third conversation remains incomplete. The early intake exchange is documented from recollection without an exact transcript.
 - The brief does not specify an easy-request fraction. Assume zero until a user provides one, keep batch and easy traffic disjoint and never add a routing-only comparison to a full switch. DeepSeek has two distinct priced endpoints.
 
 **Tomorrow:**
 
-- Complete customer discovery, confirm the time record, review the public links and submit the assignment.
+- Follow up on the outstanding third conversation and review the public links before submission.

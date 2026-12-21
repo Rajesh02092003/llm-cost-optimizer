@@ -231,7 +231,7 @@ In src/app/reports/[token]/page.tsx lines 9–18 and 62–66, the missing-report
 
 ## 14. Remaining assignment and release checks
 
-- **Outstanding evidence.** CUSTOMER_CONVERSATIONS.md records one private discovery conversation, two pending and no complete public entry meeting all criteria. Complete genuine conversations and obtain consent or follow an approved private evidence process. Do not manufacture quotes or publish identifying notes.
+- **Outstanding evidence.** The original audit recorded one conversation. At submission preparation, two genuine conversations had taken place. Additional outreach produced no confirmed response, so the third interview remains incomplete. Both participants permitted documentation. Public quotation rights and responsibility for LLM API payments remain unconfirmed.
 - **Catalog scope.** DeepSeek has two distinct priced endpoints. Pro meets a level-2 minimum and Flash qualifies at level 1. Arithmetic checks do not establish current external pricing or benchmark equivalence.
 - **Subsequent production checks.** The developer confirmed Vercel Ready at `d89eb7d`, AI intake, monthly assumptions, report saving and sharing, the Open Graph preview and inbox delivery to the registered Resend account only. See [the release record](../TESTS.md#production-verification). The earlier BLOCKED entries describe this audit’s scope.
 - **Operational follow-up.** Verify trusted forwarding, database privileges and concurrent retries, Redis expiry and budget enforcement separately. Verify a custom sender domain before general email delivery. Confirm any booking destination and keep scheduled alerts disabled until approved.

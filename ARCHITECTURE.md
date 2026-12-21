@@ -57,7 +57,7 @@ After commit, Redis claims email processing for 60 seconds. Resend uses the repo
 
 Page, metadata and PNG use the same digest lookup and constant-time signature comparison. Only results and the server-side signing input are selected. The public projection strips unknown data, maps catalog IDs to trusted names and exposes numeric volumes and costs. Archived IDs have a generic label. Figures are never repriced. Shared URLs are bearer links without expiry. Noindex and no-store do not prevent recipients or social platforms from retaining a copy.
 
-The canonical and Open Graph URLs use APP_BASE_URL. The Twitter large-image card and Open Graph preview reference the same 1200 × 630 PNG at `/reports/[token]/og`. Negative savings are labeled as increased monthly spend. Invalid tokens follow the page’s not-found path and return 404 from the image endpoint. Storage failures show temporary unavailability and return 503 for the image.
+The canonical and Open Graph URLs use APP_BASE_URL. The Twitter large-image card and Open Graph preview reference the same 1200 × 630 PNG at `/reports/[token]/og`. Negative savings are labeled as increased monthly spend. For the report page, [the proxy](src/proxy.ts) checks the signed snapshot before Next.js streams the shell. Missing or invalid reports return HTTP 404. Lookup failures also return 404 with a retry message. A valid page reads the snapshot again during rendering, so availability can change between reads. The image route performs its own lookup and returns 404 for invalid links or 503 for storage outages.
 
 ```text
 Browser → manual form ───────────────────────────────┐

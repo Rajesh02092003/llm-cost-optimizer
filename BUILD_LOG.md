@@ -1,3 +1,9 @@
+# TokenTuner build log
+
+**Total hours worked:** Pending the developer’s time record. December 21 hours are still unconfirmed.
+
+Entries describe work and plans as of each day. Git records the initial scaffold on December 15 (`24a4ec5`) and the first custom form on December 16 (`56afd2e`). The form work below follows the day recorded by the developer.
+
 ## Day 1 — 2026-12-15
 
 **Hours worked:** 3
@@ -85,7 +91,7 @@
 
 **Stuck on:**
 
-- MVP 2 production verification is still pending.
+- MVP 2 production verification was pending at the end of this day.
 
 **Tomorrow:**
 
@@ -133,9 +139,9 @@
 
 **Stuck on:**
 
-- MVP 2 production verification is still pending.
+- MVP 2 production verification was pending at the end of this day.
 - GitHub push initially encountered a network connection issue.
-- MVP 3 cost optimization logic is not yet fully completed.
+- MVP 3 still needed routing and commitment calculations.
 
 **Tomorrow:**
 
@@ -181,7 +187,7 @@
 
 - MVP 5 had the form, database migration, storage and email helpers. The lead API still needed integration and live delivery verification.
 - The public report page and retrieval helper existed. Sharing controls, public data filtering and the dynamic preview route still needed completion.
-- Final end-to-end application verification and deployment checks remain pending.
+- Final application and deployment checks were still ahead.
 
 **Tomorrow:**
 
@@ -202,7 +208,10 @@
 - Recorded a captioned walkthrough on the deployed app. The example estimated a drop from $2,800 to $595 per month. No email was submitted.
 - Measured the production homepage with Lighthouse. Mobile scored 97/100/100 and desktop 100/100/100 for performance, accessibility and best practices. Linked the app, demo and evidence in README and TESTS.
 - Documented one discovery conversation, withholding identifying details and quotes from publication. Removed the duplicate test script in package.json. The 189-test suite, lint, TypeScript and Git whitespace checks passed after that correction.
-- Added optional monthly caching and routing assumptions and a separate comparison against the original model. Bounded streamed request sizes and aligned trusted IP checks. The expanded local suite passed 195 tests and the production build passed.
+- Added optional monthly caching and routing assumptions and a separate comparison against the original model. Bounded streamed request sizes and aligned trusted IP checks. The expanded local suite passed 195 tests and the production build passed (`41478a4`).
+- Fixed a review edit that let hexadecimal input drive an estimate behind a blank numeric field. Checked signed reports before streaming so invalid or unavailable pages return HTTP 404. The [final application commit](https://github.com/Rajesh02092003/llm-cost-optimizer/commit/d89eb7d505d21aad6f5bec348c99502834c531ea) passed 206/206 local tests across ten files, ESLint, TypeScript and the production build. [GitHub offline checks](https://github.com/Rajesh02092003/llm-cost-optimizer/actions/runs/50797050182) passed. Local and remote main matched with a clean working tree after the push.
+- Confirmed Vercel showed Ready for `d89eb7d`. Checked AI intake, monthly caching and easy-request routing assumptions, saving and opening a public report, sharing and the Open Graph preview in production. Captured screenshots of the assumptions.
+- Confirmed receipt in the inbox registered to the Resend account using the testing sender. Delivery to other recipients remains restricted without a verified domain. See [production verification](TESTS.md#production-verification).
 
 **Learned:**
 
@@ -211,9 +220,9 @@
 
 **Stuck on:**
 
-- The customer evidence is incomplete. The exact early intake failure transcript is unavailable. The demo does not verify live AI, saving, delivery or sharing.
+- One discovery conversation is documented privately. One contact has not replied and the planned third conversation has not happened. The early intake exchange is documented from recollection without an exact transcript.
 - The brief does not specify an easy-request fraction. Assume zero until a user provides one, keep batch and easy traffic disjoint and never add a routing-only comparison to a full switch. DeepSeek has two distinct priced endpoints.
 
 **Tomorrow:**
 
-- Complete customer discovery and check the final public links, deployment and live integrations before submission.
+- Complete customer discovery, confirm the time record, review the public links and submit the assignment.

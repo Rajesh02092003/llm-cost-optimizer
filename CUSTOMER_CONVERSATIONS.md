@@ -10,22 +10,9 @@ The surprising gap was the level of detail. More aggregate charts would still le
 
 The user expressed interest and planned to explore the application. No hands-on evaluation or implemented change is claimed. Identity and quotations are withheld pending permission. Confirm role, company stage, approximate monthly spend, payment responsibility and duration before counting this conversation toward the requirement.
 
-## Conversation 2 — pending
+## Outstanding follow-ups
 
-- Date, duration in minutes and permission to publish:
-- Name or initials, role and company stage:
-- Approximate monthly LLM spend, who pays and who approves the bill:
-- Last unexpected charge, current workaround and decision:
-- Three verbatim quotes (record separately):
-- Surprising observation and product implication:
-- Change actually made, if any, and how to check it:
+- **Conversation 2 — awaiting reply.** The contact has not responded. No interview findings are available.
+- **Conversation 3 — planned.** The conversation has not taken place. No findings are available.
 
-## Conversation 3 — pending
-
-- Date, duration in minutes and permission to publish:
-- Name or initials, role and company stage:
-- Approximate monthly LLM spend, who pays and who approves the bill:
-- Last unexpected charge, current workaround and decision:
-- Three verbatim quotes (record separately):
-- Surprising observation and product implication:
-- Change actually made, if any, and how to check it:
+For each completed conversation, record the date, duration, publication permission, role, company stage, approximate spend and billing responsibility. Ask about the last unexpected charge, workaround and decision. Keep three verbatim quotes and identifying details private until publication is authorized. Document a surprising observation, its product implication and any change actually made.

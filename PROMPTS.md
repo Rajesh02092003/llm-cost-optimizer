@@ -1,6 +1,6 @@
 # Workload extraction
 
-Groq runs openai/gpt-oss-20b on the server. The system message below includes the exact examples. The user message is the original description, with no wrapper. No other LLM prompt is used.
+Groq runs openai/gpt-oss-20b on the server. The system message below includes the exact examples. The user message is the original description, with no wrapper. The optional live comparison uses a separate user message described below.
 
 ## System message
 
@@ -144,6 +144,8 @@ For every field, return an object containing:
 Return only valid JSON matching the supplied schema.
 ```
 
+Example C marks summarization as inferred even though the description names it explicitly. This conflicts with rule 6 and example B. The text above preserves the deployed prompt. Review the flag when testing explicit task names.
+
 ## Output contract
 
 Strict JSON schema named workload_intake. The only root property is workloads, an array of 1–10 objects. All nine keys are required. Example shape with unknown values:
@@ -195,11 +197,17 @@ Strict JSON schema named workload_intake. The only root property is workloads, a
 
 No extra keys at any level. Zod limits each value to 100 characters and requires a boolean inferred flag. Unknown values remain blank for review. The client checks model compatibility and the manual form validates numerical ranges before pricing.
 
-The earlier easy-share extraction introduced a tenth field outside the brief. Removing it keeps both entry methods consistent. Examples separate normalized explicit values from inferred ones. User text never controls prices, tier assignments or recommendations. Timeout, schema failure and budget refusal all leave manual entry available.
+## How intake evolved
+
+The developer’s account distinguishes three events. The original exchange and test description are unavailable verbatim.
+
+1. **Implementation starting point.** Only the Groq key and manual form were ready. The first coding-assistant response assumed intake already existed. After the developer clarified the state of `page.tsx`, work restarted on the server route, prompt module, Zod schema and editable review component.
+2. **Contract correction.** A later draft added easy-request share as a tenth field. It was removed from extraction. The first committed [intake schema](https://github.com/Rajesh02092003/llm-cost-optimizer/blob/78760fc1455c6d6f053eff192cd24512ec07da8b/src/lib/intake-schema.ts) already has nine keys. The current route tests reject a tenth. Users supply easy share separately in the monthly assumptions.
+3. **Test correction.** One test description supplied instructions and canonical mappings that gave away expected answers. The revised test supplied ordinary workload details. The examples in the system message above remain part of the production prompt.
 
 ## TokenTuner scope
 
-The unchanged system message retains the generic task description. The only user message is the supplied workload description. See [the actual strict JSON schema](src/app/api/intake/route.ts) and [the independent response validator](src/lib/intake-schema.ts). CSV parsing, cost calculations, the embed and social cards never invoke an LLM. The earlier tenth-field mismatch is the documented failed approach. No archived raw failure transcript was available.
+See the [strict JSON schema](src/app/api/intake/route.ts) and [independent validator](src/lib/intake-schema.ts). AI review checks decimal syntax before applying edits. Missing values can be completed manually. Timeout, schema rejection and budget refusal leave manual entry available. CSV parsing, pricing, ranking, the embed and social cards run without inference.
 
 ## Optional Groq spot-check
 

@@ -1,5 +1,24 @@
 # Test Documentation
 
+## Release checks · 2026-12-21
+
+At [d89eb7d](https://github.com/Rajesh02092003/llm-cost-optimizer/commit/d89eb7d505d21aad6f5bec348c99502834c531ea), **206/206 tests passed in 10 files**. The local release checks passed with `npm test`, `npm run lint`, `npx next typegen`, `npx tsc --noEmit --incremental false` and `npm run build` (13/13 static pages). [GitHub Actions](https://github.com/Rajesh02092003/llm-cost-optimizer/actions/runs/50797050182) passed the offline workflow, which excludes the production build.
+
+The [QA report](docs/FINAL_QA_REPORT.md) preserves the 195-test baseline and the follow-up with 11 regressions. In local Chrome with simulated services, AI review blocked `0x100` before approval. Invalid, missing and temporarily unavailable report pages returned 404. A valid report and its 1200 × 630 preview returned 200. The image endpoint independently returns 503 on storage failure.
+
+## Production verification
+
+The developer confirmed the following separately from Vitest and the local browser runs.
+
+| Check | Observed scope |
+|---|---|
+| Deployment | Vercel showed Ready for `d89eb7d` on the [production site](https://token-tuner-app.vercel.app/). |
+| Workload entry | Verified AI intake and the monthly caching and easy-request routing controls. The developer captured screenshots of the assumptions. |
+| Reports | Saved a report, opened the public report, checked sharing and verified the Open Graph preview. |
+| Email | Confirmed actual inbox arrival at the address registered to the Resend account using `onboarding@resend.dev`. The testing sender restricts recipients. No custom domain is verified and delivery to arbitrary addresses has not been established. |
+
+These observations cover the exercised production flows. They do not establish production failure handling, concurrent retries or scheduled alert delivery.
+
 ## 1. Manual Tests — Completed
 
 The following tests were performed manually during development.
@@ -23,7 +42,7 @@ The following tests were performed manually during development.
 
 ## 2. Automated tests
 
-Run `npm test` for the Vitest suite. Run `npm run lint`, `npx next typegen`, `npx tsc --noEmit` and `npm run build` before release.
+Run `npm test` for the Vitest suite. Run `npm run lint`, `npx next typegen`, `npx tsc --noEmit --incremental false` and `npm run build` before release.
 
 - `src/lib/cost_engine.test.ts` checks exact costs, rates, prompt thresholds, quality, catalog mapping, input validation, shares and reconciliation.
 - `src/lib/intake-schema.test.ts` checks structured response validation.
@@ -41,7 +60,7 @@ Use isolated browser storage and intercept the intake endpoint with synthetic re
 
 ## 4. External checks
 
-Live provider extraction, production rate limits and budget enforcement, cross-browser visual review and physical devices require separate verification.
+Production rate limits and budget enforcement, cross-browser visual review and physical devices require separate verification.
 
 ## 5. Optimizer regressions
 
@@ -49,7 +68,7 @@ In src/lib/cost_engine.test.ts, the verified feasibility group checks the 300-to
 
 To reproduce in the workload form or engine tests, start with 10,000 monthly requests, 10,000 input, zero output, chat, good enough, full repeated prefix and no routing. On Mistral Large 4, zero batch and confirmed 99% hits give $7.63 versus Small at $15. On Astra with 90% hits, both zero and full batch eligibility give Sol at $34. Clearing hit estimates gives $200 and $100 respectively.
 
-The final three engine tests cover aggregate annual cent overflow, Mistral replacement context, and refusing unknown cache floors on a different model.
+Three additional engine tests cover aggregate annual cent overflow, Mistral replacement context, and refusing unknown cache floors on a different model.
 
 Nine-field checks: route tests assert exact structured keys, reject a tenth field, and check IP denial, daily budget denial and malformed admission responses. Engine tests check uncredited pair and single-route comparisons and 20% list-only commitment. Historical browser checks counted nine core inputs/selects per row and nine AI draft controls, then verified legacy backup, editing, totals and thresholds.
 
@@ -61,17 +80,17 @@ Run npm test, node_modules/.bin/tsc.cmd --noEmit --incremental false, npm run li
 - src/app/api/intake/route.test.ts — [Groq strict mode](https://console.groq.com/docs/structured-outputs), ambiguous reservations, missing storage, Redis errors, simultaneous last-slot attempts with mocked atomic admission, UTC rollover, stalled bodies, invalid envelopes and oversized input.
 - src/app/api/price-drop/route.test.ts — validation, duplicate normalization, cross-site refusal, rate limits and storage failures. Redis responses are mocked. The tests do not execute Lua in Upstash.
 
-### Safe staging verification
+### Safe staging verification (procedure only)
 
 1. Use a separate non-evicting staging Redis database and dedicated capped Groq project. Configure using server-side secrets only. Verify the proxy replaces forwarded client IP headers. Avoid real customer descriptions and addresses. Use an isolated browser profile.
-2. With inference blocked, use a disposable Redis namespace and the exact Lua in the intake route. With 49,704 units already reserved run eight concurrent admissions from fresh rate keys against one budget key. Expect one 1 and seven -2 replies, final 49,932. Also check same-IP attempt 11 returns -1, expiry of both keys, and a new UTC date uses a new daily key. Do not alter production counters. [Redis EVAL semantics](https://redis.io/docs/latest/develop/programmability/eval-intro/) guarantee serialization, not rollback of runtime errors. The script checks before debiting and never refunds an uncertain provider attempt.
+2. With inference blocked, use a disposable Redis namespace and the shared Lua in `src/lib/ai-admission.ts`. With 49,704 units already reserved run eight concurrent admissions from fresh rate keys against one budget key. Expect one 1 and seven -2 replies, final 49,932. Also check same-IP attempt 11 returns -1, expiry of both keys, and a new UTC date uses a new daily key. Do not alter production counters. [Redis EVAL semantics](https://redis.io/docs/latest/develop/programmability/eval-intro/) guarantee serialization, not rollback of runtime errors. The script checks before debiting and never refunds an uncertain provider attempt.
 3. On a clean staging budget, make one authorized paid extraction with a synthetic nine-field example. Confirm editable review, correct model and labels, and a single 228-unit debit. Compare provider usage with the reservation without logging headers or request data. Revoke staging storage access and expect 503 with working manual entry. Do not run load tests against Groq.
 4. On a low-savings result submit a controlled test address twice. Confirm a single private Redis entry for the normalized email and sorted selected IDs. The interface intentionally gives the same acknowledgement on duplicates. Confirm invalid input, rate limits and storage failure do not show success. Remove staging test data afterwards. No alerts are sent. Records persist in Redis until removed. Set operational access, retention and removal policies before public signup.
 5. Run Lighthouse mobile against the deployed HTTPS URL in a clean profile. Record Performance, Accessibility and Best Practices against 85/90/90. Localhost scores cannot certify deployment. Verify keyboard order, visible focus and labels separately on generated results and signup.
 
 ## MVP 5 and 6 automated coverage
 
-Run `npm test`, `npx next typegen`, `npx tsc --noEmit --incremental false`, `npm run lint` and `npm run build`. The earlier [CI run](https://github.com/Rajesh02092003/llm-cost-optimizer/actions/runs/50761485886) passed 189 tests. The local suite with the monthly assumptions and request checks passed 195 tests in ten files. This includes 12 price-alert cases, 12 report flow cases and 19 CSV cases with synthetic data. Native provider-console CSV compatibility remains unverified.
+Run `npm test`, `npx next typegen`, `npx tsc --noEmit --incremental false`, `npm run lint` and `npm run build`. The earlier [CI run](https://github.com/Rajesh02092003/llm-cost-optimizer/actions/runs/50761485886) passed 189 tests. The intermediate suite at `41478a4` passed 195 tests in ten files before the 11 final regression cases. This includes 12 price-alert cases, 12 report flow cases and 19 CSV cases with synthetic data. Native provider-console CSV compatibility remains unverified.
 
 - `src/app/api/leads/route.test.ts` exercises the real limiter and validation with mocked Redis commands, storage and email helpers. Cases include missing optional fields, request size, origin, malformed counters, IP and recipient boundaries, preflight signing failure, ambiguous RPC outcomes and retries.
 - `src/lib/report-flow.test.ts` runs the route through the actual Supabase and Resend HTTP helpers. Fetch and Redis are intercepted. It checks the RPC payload, status update filters, idempotency key, sanitized failures, invalid JSON, concurrent status changes, lost email acknowledgements, late retries, public field filtering, token tampering, metadata and real Next.js PNG encoding. The PNG signature and 1200 × 630 dimensions are checked in memory.
@@ -79,7 +98,7 @@ Run `npm test`, `npx next typegen`, `npx tsc --noEmit --incremental false`, `npm
 
 These tests do not execute PostgreSQL or Redis Lua, prove provider delivery, inspect the final browser HTML or exercise a social crawler.
 
-## Manual release checklist (pending)
+## Manual release checklist (repeatable procedure, not a run record)
 
 1. Use a disposable environment with isolated counters and an approved sender. Never clear active counters to run a test. Check the link copy button and the selectable URL fallback with clipboard permission denied.
 2. On an isolated HTTPS deployment using disposable data, estimate one and multiple workloads. Confirm the form appears only after results and accepts email alone. Compare the stored nine fields, optional monthly assumptions and snapshot totals with the estimate. Confirm no UI row IDs, raw token, or lead details appear in results JSON.
@@ -90,7 +109,7 @@ These tests do not execute PostgreSQL or Redis Lua, prove provider delivery, ins
 
 ## TokenTuner verification · 2026-12-21
 
-The CSV suite covers both field layouts, quoted fields, aggregate rounding, missing counts, invalid sizes, unsupported models, malformed numbers, unsafe totals, duplicate headers and malformed quotation. Synthetic production-browser checks loaded a CSV, applied the preview, completed the four missing fields and generated an estimate. No horizontal document overflow at 320, 375, 768, 1024 and 1440 CSS pixels for landing and results. The embedded slider updated in a local smoke check. No live forms submitted. Local screenshots are under docs/screenshots. Lighthouse on loopback measured performance 92, accessibility 100 and best practices 100 on the first production build.
+The CSV suite covers both field layouts, quoted fields, aggregate rounding, missing counts, invalid sizes, unsupported models, malformed numbers, unsafe totals, duplicate headers and malformed quotation. Synthetic browser checks on the local production build loaded a CSV, applied the preview, completed the four missing fields and generated an estimate. No horizontal document overflow at 320, 375, 768, 1024 and 1440 CSS pixels for landing and results. The embedded slider updated in a local smoke check. No live forms submitted. Local screenshots are under docs/screenshots. Lighthouse on loopback measured performance 92, accessibility 100 and best practices 100 on the first production build.
 
 ### Final local pass
 
@@ -111,6 +130,8 @@ On 2026-12-21 at 08:45 UTC, Lighthouse 13.9.1 audited the [production homepage](
 | Mobile | 97 | 100 | 100 | 1.1 s | 200 ms | 0 |
 | Desktop | 100 | 100 | 100 | 0.3 s | 20 ms | 0 |
 
+A separate [later homepage run](docs/FINAL_QA_REPORT.md#11-responsive-and-accessibility-checks) recorded 95/100/100 on mobile and 100/100/100 on desktop at 11:45 UTC that day. Neither run establishes a fresh score for the final bugfix deployment.
+
 Both profiles exceeded the 85/90/90 targets. Lighthouse estimated 65 KiB of unused JavaScript on mobile and 53 KiB on desktop, plus 14 KiB of legacy JavaScript on each. It flagged render-blocking resources and request dependency chains on both profiles. Mobile maximum potential first input delay was 160 ms. These are lab observations for the initial page. Results, report delivery and keyboard navigation require separate checks.
 
 The [recorded walkthrough](docs/tokentuner-demo.mp4) used synthetic manual input on the deployed site with non-GET requests blocked. For 100,000 chats averaging 1,000 input and 500 output tokens, 0% repeated prefix and 30% batchable traffic, the displayed estimate fell from $2,800 to $595 per month. The recording stops short of submitting contact details.
@@ -127,6 +148,15 @@ Run all with `npm test` or one file with `npm test -- path/to/file.test.ts`. The
 
 #### src/lib/cost_engine.test.ts
 
+- Cost Engine rejects hidden or non-decimal inputTokens before estimating
+- Cost Engine rejects hidden or non-decimal outputTokens before estimating
+- Cost Engine rejects hidden or non-decimal monthlyRequests before estimating
+- Cost Engine rejects hidden or non-decimal repeatedPrefixShare before estimating
+- Cost Engine rejects hidden or non-decimal batchProcessingShare before estimating
+- Cost Engine rejects hidden or non-decimal cacheHitShare before estimating
+- Cost Engine rejects hidden or non-decimal easyRequestShare before estimating
+- Cost Engine rejects hidden or non-decimal cacheHours before estimating
+- Cost Engine allows missing draft counts only until estimation and accepts zero and decimal shares
 - Cost Engine separates a monthly split from the winning full switch
 - Cost Engine treats cleared assumptions as zero and rejects overlapping traffic
 - Cost Engine calculates monthly cost
@@ -312,6 +342,8 @@ Run all with `npm test` or one file with `npm test -- path/to/file.test.ts`. The
 
 #### src/app/api/leads/route.test.ts
 
+- rejects hexadecimal AI edits before report creation
+- returns private HTTP 404 before streaming malformed, missing or unavailable reports
 - recomputes and saves monthly assumptions and rejects impossible shares
 - reports invalid signing configuration before consuming quota or starting a save
 - reuses the exact RPC payload after timeout

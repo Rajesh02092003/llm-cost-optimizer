@@ -4,7 +4,7 @@
 
 ## 1. Executive summary
 
-**Both reported defects are fixed and verified locally.** The original 195 tests and 11 new regression cases passed. No deployment was performed. Sections 2–13 retain the original audit results for the revision above, including the two historical failures. The verification below supersedes those failures for the working tree only.
+**Both reported defects are fixed and verified locally.** The original 195 tests and 11 new regression cases passed. No deployment was performed during this audit. Sections 2–13 retain the original audit results for the revision above, including the two historical failures. The verification below supersedes those failures for the working tree only.
 
 ### Follow-up verification
 
@@ -24,7 +24,7 @@ Chrome against the local production build kept the draft editable, showed the in
 
 Local Chrome received 404 for malformed and nonexistent 64-character links and a simulated database outage. The outage retained the retry message. Googlebot and Twitterbot user-agent probes received 404 and noindex for a malformed URL. A valid synthetic report returned 200 with the expected values, metadata and working clipboard link. Its OG image returned 200 at 1200×630. The shared view fit all five widths. External services were simulated. One unrecognized fetch was blocked by the harness.
 
-**Trade-off.** A valid page now reads the snapshot once before streaming and again during rendering. This adds latency and leaves a small window for availability to change between reads. The preflight maps temporary failures to 404 as requested, so HTTP status alone cannot distinguish an outage from a missing report. Live latency and deployed behavior remain unverified.
+**Trade-off.** A valid page now reads the snapshot once before streaming and again during rendering. This adds latency and leaves a small window for availability to change between reads. The preflight maps temporary failures to 404 as requested, so HTTP status alone cannot distinguish an outage from a missing report. The audit did not measure live latency or exercise failure paths on the deployed revision.
 
 The checkout was clean before QA and matched origin/main. The [push workflow](https://github.com/Rajesh02092003/llm-cost-optimizer/actions/runs/50787048453) reported success for this revision. The production page was tested separately. Its exact deployed SHA was not established.
 
@@ -232,10 +232,11 @@ In src/app/reports/[token]/page.tsx lines 9–18 and 62–66, the missing-report
 ## 14. Remaining assignment and release checks
 
 - **Outstanding evidence.** CUSTOMER_CONVERSATIONS.md records one private discovery conversation, two pending and no complete public entry meeting all criteria. Complete genuine conversations and obtain consent or follow an approved private evidence process. Do not manufacture quotes or publish identifying notes.
-- **Catalog qualification.** DeepSeek has two distinct priced options. If three distinct options per provider are mandatory, obtain acceptance for the documented exception or authoritative evidence for a third model. Arithmetic checks do not establish current external pricing or benchmark equivalence.
-- **Before claiming live readiness.** Verify deployed revision and trusted proxy configuration, database grants and atomic retry behavior, Redis expiry and budget enforcement, authorized inference, sender acceptance and inbox delivery in a controlled environment. Supply a safe existing production report for retrieval and social preview checks. Confirm the booking destination. Leave scheduled alerts disabled until separately approved.
+- **Catalog scope.** DeepSeek has two distinct priced endpoints. Pro meets a level-2 minimum and Flash qualifies at level 1. Arithmetic checks do not establish current external pricing or benchmark equivalence.
+- **Subsequent production checks.** The developer confirmed Vercel Ready at `d89eb7d`, AI intake, monthly assumptions, report saving and sharing, the Open Graph preview and inbox delivery to the registered Resend account only. See [the release record](../TESTS.md#production-verification). The earlier BLOCKED entries describe this audit’s scope.
+- **Operational follow-up.** Verify trusted forwarding, database privileges and concurrent retries, Redis expiry and budget enforcement separately. Verify a custom sender domain before general email delivery. Confirm any booking destination and keep scheduled alerts disabled until approved.
 - **Submission materials.** Recheck public repository, screenshots, demo playback, documentation links and required evidence from a signed-out session. This QA run did not certify the full submission package or independently repeat the assignment PDF audit.
 
 ## 15. Final readiness assessment
 
-**Ready for review of both fixes.** The two original failures passed local verification. Close the outstanding customer evidence and deployment checks in section 14 before final sign-off. Passing automated tests and homepage scores cannot establish live service delivery.
+**Both fixes passed local verification.** Customer evidence and final submission checks remain open. See section 14 for the scope of later production checks. Passing automated tests and homepage scores cannot establish live service delivery.

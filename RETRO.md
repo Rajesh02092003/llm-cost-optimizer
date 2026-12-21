@@ -30,13 +30,15 @@ The repeated failures with fresh addresses were the reason to reconsider the ori
 
 ## 3. How the intake prompt evolved
 
-The early intake flow had a schema mismatch. The structure of the model’s response did not consistently match the workload data the application expected. I can confirm that problem from the project history, but I can’t reliably reconstruct the exact description I submitted or the response it produced.
+My first attempt at AI intake stalled before there was a model response to evaluate. I had generated and configured the Groq key. The workload form existed in `page.tsx`, but the intake UI, server route and response schema did not. The coding assistant’s first answer assumed those pieces were already in place. I corrected that assumption and asked it to build MVP 2 starting from the page I actually had.
 
-The first change was to align the prompt with the nine required fields in the workload form. We removed an extra field for the share of easy requests and made the expected JSON structure explicit. For each field, the model returns a value and a flag indicating whether it inferred that value. The prompt tells the model to leave unknown values blank so the user can fill them in.
+We started again with a server-side Groq route, a separate prompt module, a Zod schema and a component where users could review and edit extracted values before applying them. That gave me a concrete contract to check against the form.
 
-We also changed how the application handles the response. The request specifies a structured output schema, and the server independently validates the returned JSON with Zod before passing it to the review form. If validation fails, the application explains the problem and keeps manual entry available.
+A separate issue came up later. Easy-request share had become a tenth extraction field. We removed it and aligned the prompt and schema on nine required fields. Users can still enter easy traffic as an optional monthly assumption after extraction.
 
-A response can pass validation and still misinterpret the workload. That’s why users can see which fields were inferred and correct them before the calculator uses those values.
+I also had to change how I tested the prompt. One description included instructions and mappings to the application’s internal labels. It gave away the answers I wanted to test. I replaced those hints with ordinary workload details so I could check what the model actually extracted, inferred or left blank.
+
+I don’t have a reliable verbatim record of the early exchange or that test input. These are the changes I can account for without reconstructing a transcript.
 
 ## 4. How AI coding tools were used
 

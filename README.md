@@ -6,6 +6,10 @@ TokenTuner helps engineers and founders compare recurring text workloads across 
 
 [Repository](https://github.com/Rajesh02092003/llm-cost-optimizer) · [Open TokenTuner](https://token-tuner-app.vercel.app/) · [Watch the captioned demo (54 seconds, MP4)](docs/tokentuner-demo.mp4) · [Production Lighthouse results](TESTS.md#production-lighthouse)
 
+## Release verification
+
+The developer confirmed Vercel marked [d89eb7d](https://github.com/Rajesh02092003/llm-cost-optimizer/commit/d89eb7d505d21aad6f5bec348c99502834c531ea) Ready. The release passed 206 automated tests, lint, TypeScript and a local production build. See [production checks](TESTS.md#production-verification) and the [QA report](docs/FINAL_QA_REPORT.md) for the scope of verification.
+
 ## Estimate limitations
 
 The catalog covers six providers with 19 selected models. DeepSeek has two distinct priced endpoints. Our Google catalog lists Gemini 4 Carbon as the flagship reasoning model and Gemini 3.8 Flash as the flagship Flash option. Gemini 3.6 Flash remains available for compatibility. See [model coverage](MODEL_TIERS.md). Qwen is priced at [standard Groq rates](PRICING_SOURCES.md) without a batch discount. The nine required fields are enough for a baseline. Expand **Monthly caching and routing assumptions** to test a prefix hit rate, eligible easy traffic and, for Gemini, storage hours. Blank assumptions count as zero. AI and CSV import never infer these values.
@@ -31,7 +35,7 @@ Optional public build setting: NEXT_PUBLIC_METERLINE_BOOKING_URL. Supply only an
 
 ## Server setup
 
-1. Use the names in `.env.example` in local and deployment secrets. Never use a public prefix or commit local values. Set Supabase and Upstash credentials, the Groq key, RESEND_API_KEY and EMAIL_FROM. A Resend testing sender restricts recipients. Verify a sending domain before general use.
+1. Use the names in `.env.example` in local and deployment secrets. Keep credentials server-side and never commit local values. Set Supabase and Upstash credentials, the Groq key, RESEND_API_KEY and EMAIL_FROM. A Resend testing sender restricts recipients. Verify a sending domain before general use.
 2. Set APP_BASE_URL to the exact HTTPS site origin without credentials, a path, query or fragment. Local development also accepts http://localhost:3000. Local links cannot be opened by external recipients or crawlers.
 3. Generate REPORT_SIGNING_SECRET from at least 32 random bytes encoded as hex. Keep it stable across instances and deployments. Changing it invalidates existing links. Do not use the database or provider keys.
 4. For a new database follow the [fresh Supabase setup](ARCHITECTURE.md#fresh-supabase-setup). Confirm the existing tables, RLS and privileged save_lead_and_report RPC are installed. Do not rerun the deployed migration. The backend needs read/insert access and report email status update access. Keep anonymous access disabled.
@@ -40,6 +44,8 @@ Optional public build setting: NEXT_PUBLIC_METERLINE_BOOKING_URL. Supply only an
 ## Saving and sharing a report
 
 Select **Validate and Estimate Cost**, review the estimate, then enter an email at the end of the results. Company, role and spend band are optional. Once saved, use **Copy link** or open the report. If clipboard access is denied, select the displayed URL. The link remains available on the form even when email cannot be confirmed. Provider acceptance does not guarantee inbox delivery.
+
+**Email verification.** The developer confirmed inbox arrival at the address registered to the Resend account using the `onboarding@resend.dev` testing sender. No custom sending domain is verified. Delivery to arbitrary recipients remains unverified and is restricted with this sender.
 
 Keep the same form open and retry unchanged details after an uncertain save. Reloading starts a new submission. A network limit applies across email addresses, including all direct localhost attempts. Restarting Next.js does not reset Redis. Wait for the one-hour window to expire.
 

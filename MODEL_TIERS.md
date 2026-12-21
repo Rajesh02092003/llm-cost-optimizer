@@ -105,14 +105,9 @@ Google's [lifecycle table](https://aistudio.google.com/docs/deprecations) lists 
 | Tier     | Display Name                                       | API Model ID      |
 | -------- | -------------------------------------------------- | ----------------- |
 | Flagship | DeepSeek V4 Pro                                    | `deepseek-v4-pro` |
-| Mid-tier | Not available in the verified selected API catalog | —                 |
 | Smallest | DeepSeek V4.1 Flash                                | `deepseek-flash`  |
 
-Only two models are included because these are the verified API model IDs used in this project catalog.
-
-A third model is not invented merely to fill a tier.
-
-The application must not silently recommend a non-existent DeepSeek Mid-tier model. If the selected quality requirement needs a Mid-tier option, the recommendation logic must explain that the selected DeepSeek catalog does not contain one.
+The catalog has two distinct priced DeepSeek endpoints. Pro qualifies at level 3 and Flash at level 1. Legacy aliases resolving to Flash share its rates.
 
 **Official references:**
 
@@ -146,7 +141,7 @@ Qwen 3.8 27B is marked as Preview. Its availability and pricing may change. It s
 | Anthropic     | Claude Fable 5.2         | Claude Sonnet 5.5      | Claude Haiku 5.5      |
 | Google Gemini | Gemini Carbon | Gemini 3.8 Flash | Gemini 3.1 Flash-Lite |
 | Mistral       | Mistral Large 4          | Mistral Small 4        | Ministral 3B          |
-| DeepSeek      | DeepSeek V4 Pro          | Not available          | DeepSeek V4.1 Flash   |
+| DeepSeek      | DeepSeek V4 Pro          | —                      | DeepSeek V4.1 Flash   |
 | Groq          | GPT-OSS 120B             | Qwen 3.8 27B (Preview) | GPT-OSS 20B           |
 
 ---
@@ -163,7 +158,7 @@ The application uses the user's quality requirement to guide model selection.
 
 The engine uses the higher of the user’s minimum and the task-specific quality floor in section 5. For example, code generation requires level 3 even when the user selects “Cheapest that works.” Both Gemini Carbon and Gemini 3.1 Pro Preview meet level 3.
 
-For DeepSeek, the absence of a verified Mid-tier model means the application must not silently invent one. It should use an available alternative or explain that the requested tier is unavailable.
+A minimum of 2 admits levels 2 and 3. For DeepSeek this selects Pro, subject to token limits. Both endpoints can compete when the effective minimum is 1.
 
 Preview models must be identified in recommendation results. A Preview model should not be presented as a stable production choice.
 
@@ -197,7 +192,7 @@ Preview models must be identified in recommendation results. A Preview model sho
 - **Anthropic:** The selected catalog separates higher-capability, balanced, and cost-efficient models. Check prompt-length pricing thresholds before calculating costs.
 - **Google Gemini:** Gemini 3.1 Pro is Preview. Gemini Flash and Flash-Lite provide lower-cost alternatives in the selected catalog. Check current availability and pricing before production use.
 - **Mistral:** The selected catalog separates Large, Small, and Ministral models. Validate task placement against current model descriptions and public benchmark evidence.
-- **DeepSeek:** Only two verified API models are included in this catalog. No unsupported third model is assumed.
+- **DeepSeek:** Compare the distinct Pro and Flash rates, including peak and off-peak scenarios.
 - **Groq:** The selected models are hosted open-weight models. Qwen 3.8 27B is Preview and must be identified as such.
 
 ---
@@ -230,7 +225,7 @@ Benchmarks should be selected according to the workload. For example, coding ben
 5. A model should not be recommended if it is unavailable for the required API use.
 6. Model selection should consider quality, cost, latency, and workload requirements together.
 7. All model IDs must be rechecked against official provider documentation before production integration.
-8. The DeepSeek catalog currently contains two verified model entries; no unsupported third model is assumed.
+8. Count DeepSeek aliases under the endpoint they resolve to.
 9. Provider documentation and published model capabilities inform the initial quality classifications. The listed benchmark resources provide a framework for further validation. No independent benchmark testing or numerical quality equivalence is claimed.
 10. The application and this document must use matching provider names, model display names, and API model IDs.
 
@@ -274,4 +269,4 @@ Read the model-specific provider links above together with the floors in src/lib
 
 ### Interpreting a live sample
 
-The optional GPT-OSS comparison shows individual responses under a short completion cap. A single sample cannot validate a quality floor or change a tier. Record representative tasks, expected outputs and acceptance criteria before evaluating a switch. The DeepSeek middle-tier gap remains open until a distinct eligible endpoint is documented.
+The optional GPT-OSS comparison shows individual responses under a short completion cap. A single sample cannot validate a quality floor or change a tier. Record representative tasks, expected outputs and acceptance criteria before evaluating a switch.
